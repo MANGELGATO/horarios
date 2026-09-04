@@ -1561,8 +1561,9 @@ const rawHorarios = [
   { carrera: "IEVND", turno: "Vespertino", grupo: "10A", diaVirtual: "Martes", dia: "Viernes", bloque: 4, materia: "Programación de aplicaciones web progresivas", profesor: "Brandon Javier Devora Lucio", salon: "Laboratorio 503" },
   { carrera: "IEVND", turno: "Vespertino", grupo: "10A", diaVirtual: "Martes", dia: "Viernes", bloque: 5, materia: "Programación de aplicaciones web progresivas", profesor: "Brandon Javier Devora Lucio", salon: "Laboratorio 503" },
 ];
+import { horarios as nuevosHorarios } from './horarios2026C.js';
 
-export const horarios = rawHorarios.map(h => {
+export const horarios = nuevosHorarios.map(h => {
   if (h.carrera && (h.carrera.toUpperCase() === 'ENVD' || h.carrera.toUpperCase() === 'IEVND')) {
     if (!h.grupo.endsWith('-E')) {
       return { ...h, grupo: h.grupo + '-E' };

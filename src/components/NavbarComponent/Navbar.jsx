@@ -45,7 +45,7 @@ function Navbar({ usuario, onLogout, onInfoClick, turnoActual, tema, onToggleTem
           </svg>
           <div>
             <p className="navbar__title">Dashboard de Horarios</p>
-            <p className="navbar__subtitle">CCD · Ciclo 2026B</p>
+            <p className="navbar__subtitle">CCD · Ciclo 2026C</p>
           </div>
         </button>
 

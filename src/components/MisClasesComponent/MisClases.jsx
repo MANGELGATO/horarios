@@ -18,7 +18,9 @@ function MisClases({ horarios, profesorNombre, onClaseClick }) {
   if (horarios.length === 0) {
     return (
       <div className="mc-empty">
-        <span className="mc-empty__icon">📚</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.6">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+        </svg>
         <p>No tienes clases asignadas en el sistema.</p>
       </div>
     )
@@ -69,9 +71,7 @@ function MisClases({ horarios, profesorNombre, onClaseClick }) {
                       <div 
                         key={i} 
                         className={`mc-clase${esVirtual ? ' mc-clase--virtual' : ''}`} 
-                        style={{ '--mc-color': color, cursor: 'pointer' }}
-                        onClick={() => onClaseClick?.(c)}
-                        title="Click para llenar bitácora de esta clase"
+                        style={{ '--mc-color': color }}
                       >
                         <div className="mc-clase__barra" />
                         <div className="mc-clase__body">
@@ -81,8 +81,8 @@ function MisClases({ horarios, profesorNombre, onClaseClick }) {
                           </div>
                           <div className="mc-clase__materia">{c.materia}</div>
                           <div className="mc-clase__meta">
-                            <span>👥 {c.carrera} {c.grupo}</span>
-                            <span>📍 {c.salon}</span>
+                            <span>{c.carrera} {c.grupo}</span>
+                            <span>· {c.salon}</span>
                           </div>
                         </div>
                       </div>

@@ -5,6 +5,14 @@ import { ExpirationPlugin } from 'workbox-expiration'
 
 precacheAndRoute(self.__WB_MANIFEST)
 
+self.addEventListener('install', () => {
+  self.skipWaiting()
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(clients.claim())
+})
+
 registerRoute(
   /^https:\/\/firestore\.googleapis\.com\/.*/i,
   new NetworkFirst({

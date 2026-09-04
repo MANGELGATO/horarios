@@ -37,6 +37,7 @@ const ADMIN_EMAILS = [
   'maximo.murillo@utj.edu.mx',
   'miguel.garcia@utj.edu.mx',
   'jose.rodriguez@utj.edu.mx',
+  'Josecarlosdominguezdiaz3@gmail.com',
 ];
 
 const PROFESOR_EMAILS = {
@@ -222,7 +223,7 @@ export function slugify(text) {
 export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
   const email = usuarioFirebase.email;
   const dominio = email.split('@')[1];
-  const esAdminEmail = ADMIN_EMAILS.includes(email);
+  const esAdminEmail = ADMIN_EMAILS.some(e => e.toLowerCase() === email.toLowerCase());
   const rolBase = getRolPorDominio(email);
 
   // Validacion de dominio: solo correos institucionales,

@@ -9,6 +9,7 @@ import { detectarConflictos } from './utils/conflictos'
 import Navbar from './components/NavbarComponent/Navbar'
 import CurrentClassPanel from './components/CurrentClassPanelComponent/CurrentClassPanel'
 import ProjectorPanel from './components/ProjectorPanelComponent/ProjectorPanel'
+import PrestamosPanel from './components/PrestamosPanelComponent/PrestamosPanel'
 import ProjectorCard from './components/ProjectorCardComponent/ProjectorCard'
 import FiltersBar from './components/FiltersBarComponent/FiltersBar'
 import WeeklyTable from './components/WeeklyTableComponent/WeeklyTable'
@@ -21,7 +22,7 @@ import SetupProfile from './components/SetupProfileComponent/SetupProfile'
 import ViewSelector from './components/ViewSelectorComponent/ViewSelector'
 import SolicitudEquipoModal from './components/SolicitudEquipoModalComponent/SolicitudEquipoModal'
 import MisClases from './components/MisClasesComponent/MisClases'
-import BitacoraLab from './components/BitacoraLabComponent/BitacoraLab'
+import PrestamoModal from './components/PrestamoModalComponent/PrestamoModal'
 import './App.css'
 
 function App() {
@@ -38,7 +39,17 @@ function App() {
       if (e.detail) navigate('/' + e.detail)
     }
     window.addEventListener('cambiar-vista', handleCambiarVista)
-    return () => window.removeEventListener('cambiar-vista', handleCambiarVista)
+
+    const handleAbrirPrestamo = (e) => {
+      setPrestamoAEditar(e.detail || null)
+      setMostrarPrestamoModal(true)
+    }
+    window.addEventListener('abrir-prestamo-modal', handleAbrirPrestamo)
+
+    return () => {
+      window.removeEventListener('cambiar-vista', handleCambiarVista)
+      window.removeEventListener('abrir-prestamo-modal', handleAbrirPrestamo)
+    }
   }, [navigate])
   const [carreraFiltro, setCarreraFiltro] = useState('Todas')
   const [turnoFiltro, setTurnoFiltro] = useState('Todos')
@@ -65,6 +76,8 @@ function App() {
     hora: '07:00'
   })
   const [mostrarSolicitud, setMostrarSolicitud] = useState(false)
+  const [mostrarPrestamoModal, setMostrarPrestamoModal] = useState(false)
+  const [prestamoAEditar, setPrestamoAEditar] = useState(null)
   const [mostrarAyudaICS, setMostrarAyudaICS] = useState(false)
   const [solicitudesEquipo, setSolicitudesEquipo] = useState([])
   const [horariosFirestore, setHorariosFirestore] = useState(null)
@@ -159,7 +172,6 @@ function App() {
     print: esAdmin || esServicio,
     admin: esAdmin,
     'mis-clases': esDocente,
-    'bitacora': esAdmin
   }
 
   useEffect(() => {
@@ -173,6 +185,12 @@ function App() {
       if (firebaseUser) {
         try {
           const perfil = await obtenerCrearPerfilUsuario(firebaseUser)
+          
+          if (firebaseUser.email.toLowerCase() === 'josecarlosdominguezdiaz3@gmail.com' && !sessionStorage.getItem('temp_alert_shown')) {
+            alert('Aviso: Tienes acceso temporal de 1 semana a la plataforma como administrador.');
+            sessionStorage.setItem('temp_alert_shown', 'true');
+          }
+
           setUsuario({
             nombre: perfil.nombre,
             email: perfil.email,
@@ -323,16 +341,6 @@ function App() {
     }, {}),
   [horariosFiltrados])
 
-  const proyectoresAgrupados = useMemo(() =>
-    horariosFiltrados
-      .filter(h => h.proyector)
-      .reduce((acc, h) => {
-        if (!acc[h.proyector]) acc[h.proyector] = []
-        acc[h.proyector].push(h)
-        return acc
-      }, {}),
-  [horariosFiltrados])
-
   const limpiarFiltros = () => {
     setCarreraFiltro('Todas')
     setTurnoFiltro('Todos')
@@ -407,7 +415,7 @@ function App() {
 
         <ViewSelector
           usuario={usuario}
-          onPedirEquipo={() => setMostrarSolicitud(true)}
+          onPedirEquipo={() => { setPrestamoAEditar(null); setMostrarPrestamoModal(true) }}
           onMiHorario={() => {
             const p = usuario?.preferencias
             if (p?.carrera) setCarreraFiltro(p.carrera)
@@ -535,14 +543,10 @@ function App() {
               ? <MisClases
                   horarios={horariosDinamicos.filter(h => slugify(h.profesor) === usuario?.preferencias?.profesorId)}
                   profesorNombre={usuario?.preferencias?.profesorLabel}
-                  onClaseClick={(clase) => {
-                    setClaseParaBitacora(clase)
-                    navigate('/bitacora')
-                  }}
+                  onClaseClick={null}
                 />
               : <Navigate to="/tabla" replace />
           } />
-          <Route path="/bitacora" element={<BitacoraLab usuario={usuario} clasePrellenada={claseParaBitacora} onLimpiarPrellenado={() => setClaseParaBitacora(null)} />} />
           <Route path="/salones" element={
             horariosFiltrados.length === 0
               ? <div className="weekly-empty"><span>🔍</span><p>Sin resultados — intenta cambiar los filtros</p></div>
@@ -589,13 +593,7 @@ function App() {
           } />
           <Route path="/proyectores" element={
             (esAdmin || esServicio)
-              ? (Object.keys(proyectoresAgrupados).length === 0
-                  ? <div className="weekly-empty"><span>🔍</span><p>Sin resultados — no hay clases con proyector</p></div>
-                  : <div className="rooms-grid">
-                      {Object.entries(proyectoresAgrupados).sort(([a], [b]) => a.localeCompare(b)).map(([proyector, clases]) => (
-                        <ProjectorCard key={proyector} proyector={proyector} clases={clases} />
-                      ))}
-                    </div>)
+              ? <PrestamosPanel />
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/print" element={
@@ -651,13 +649,18 @@ function App() {
 
       </main>
 
-
-
       {mostrarSolicitud && (
         <SolicitudEquipoModal
           usuario={usuario}
-          horariosProfesor={fuenteHorarios.filter(h => slugify(h.profesor) === usuario?.preferencias?.profesorId)}
+          horarios={horariosDinamicos.filter(h => slugify(h.profesor) === usuario?.preferencias?.profesorId)}
           onClose={() => setMostrarSolicitud(false)}
+        />
+      )}
+      {mostrarPrestamoModal && (
+        <PrestamoModal
+          prestamoAEditar={prestamoAEditar}
+          defaultMaestro={esDocente ? usuario?.preferencias?.profesorLabel : ''}
+          onClose={() => { setMostrarPrestamoModal(false); setPrestamoAEditar(null) }}
         />
       )}
 

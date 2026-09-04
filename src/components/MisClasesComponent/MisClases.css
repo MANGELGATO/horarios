@@ -114,15 +114,7 @@
 }
 
 .mc-clase--virtual {
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 4px,
-    rgba(var(--color-primary-rgb, 1,105,111), 0.04) 4px,
-    rgba(var(--color-primary-rgb, 1,105,111), 0.04) 8px
-  );
-  outline: 1.5px dashed var(--color-primary);
-  outline-offset: -2px;
+  background: rgba(var(--color-primary-rgb, 1,105,111), 0.05);
 }
 
 .mc-clase:last-child {
@@ -200,8 +192,8 @@
 }
 
 .mc-empty__icon {
-  font-size: 3rem;
   margin-bottom: 1rem;
+  color: var(--color-text-muted);
 }
 
 /* ── Responsive: en móvil 2 columnas o scroll horizontal ── */

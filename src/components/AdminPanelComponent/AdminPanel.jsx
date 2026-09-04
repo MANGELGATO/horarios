@@ -1260,33 +1260,19 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
           className={`admin-tab-btn ${tabActiva === 'usuarios' ? 'admin-tab-btn--active' : ''}`}
           onClick={() => setTabActiva('usuarios')}
         >
-          👤 Gestión de Usuarios
+           Gestión de Usuarios
         </button>
         <button
           className={`admin-tab-btn ${tabActiva === 'horarios' ? 'admin-tab-btn--active' : ''}`}
           onClick={() => setTabActiva('horarios')}
         >
-          📅 Gestión de Horarios
+           Gestión de Horarios
         </button>
         <button
           className={`admin-tab-btn ${tabActiva === 'accesos' ? 'admin-tab-btn--active' : ''}`}
           onClick={() => setTabActiva('accesos')}
         >
-          🔐 Accesos / Roles
-        </button>
-        <button
-          className={`admin-tab-btn ${tabActiva === 'solicitudes' ? 'admin-tab-btn--active' : ''}`}
-          onClick={() => setTabActiva('solicitudes')}
-        >
-          Solicitudes Equipo
-          {solicitudes.length > 0 && <span className="admin-tab-badge">{solicitudes.length}</span>}
-        </button>
-
-        <button
-          className="admin-tab-btn"
-          onClick={() => window.dispatchEvent(new CustomEvent('cambiar-vista', { detail: 'bitacora' }))}
-        >
-          📝 Bitácoras Lab
+           Accesos / Roles
         </button>
       </div>
 
@@ -1351,6 +1337,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                               className="admin-avatar"
                               src={u.foto}
                               alt=""
+                              referrerPolicy="no-referrer"
                               onError={(e) => {
                                 e.target.style.display = 'none'
                                 const placeholder = e.target.parentElement.querySelector('.admin-avatar--placeholder')
@@ -1517,14 +1504,14 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                   disabled={seeding}
                   title="Carga masiva inicial usando datos estáticos si Firestore está vacío"
                 >
-                  <span className="btn-icon">🌱</span>
+                  <span className="btn-icon"></span>
                   {seeding ? 'Cargando Semilla...' : 'Cargar Semilla Local'}
                 </button>
                 <button
                   className="admin-btn-crear"
                   onClick={abrirModalCrear}
                 >
-                  <span className="btn-icon">➕</span>
+                  <span className="btn-icon"></span>
                   Crear Clase
                 </button>
                 <button
@@ -1533,7 +1520,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                   onClick={() => setModalImportarAbierto(true)}
                   title="Importar horarios desde un archivo PDF o pegando texto"
                 >
-                  <span className="btn-icon">📥</span>
+                  <span className="btn-icon"></span>
                   Importar PDF / Texto
                 </button>
               </div>
@@ -1588,7 +1575,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                         {h.materia}
                       </div>
                       <div className="admin-tarjeta-profesor" style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                        👤 {h.profesor}
+                         {h.profesor}
                       </div>
                       <div className="admin-tarjeta-meta" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
                         <span className="admin-prefs-badge admin-prefs-badge--turno" style={{ background: 'rgba(0,0,0,0.05)', color: 'inherit' }}>
@@ -1596,12 +1583,12 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                         </span>
                         {h.diaVirtual && (
                           <span className="admin-prefs-badge" style={{ background: 'rgba(56, 189, 248, 0.15)', color: '#0284c7' }}>
-                            💻 Virtual: {h.diaVirtual}
+                             Virtual: {h.diaVirtual}
                           </span>
                         )}
                         {h.proyector && (
                           <span className="admin-prefs-badge" style={{ background: 'rgba(192, 132, 252, 0.15)', color: '#7e22ce' }}>
-                            📹 {h.proyector}
+                             {h.proyector}
                           </span>
                         )}
                       </div>
@@ -1651,14 +1638,14 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                       <span className="admin-col admin-col--turno" style={{ flex: '0.8' }}>{h.turno}</span>
                       <span className="admin-col admin-col--dia" style={{ flex: '0.8' }}>
                         {h.dia}
-                        {h.diaVirtual && <span className="admin-virtual-tag" title={`Clase virtual los ${h.diaVirtual}`}>💻</span>}
+                        {h.diaVirtual && <span className="admin-virtual-tag" title={`Clase virtual los ${h.diaVirtual}`}></span>}
                       </span>
                       <span className="admin-col admin-col--bloque" style={{ flex: '0.6' }}>B{h.bloque}</span>
                       <span className="admin-col admin-col--materia admin-materia-txt" style={{ flex: '2', fontWeight: '500' }}>{h.materia}</span>
                       <span className="admin-col admin-col--profesor admin-profesor-txt" style={{ flex: '2' }}>{h.profesor}</span>
                       <span className="admin-col admin-col--salon" style={{ flex: '1.2' }}>
                         {h.salon}
-                        {h.proyector && <span className="admin-proyector-tag" title={`Proyector asignado: ${h.proyector}`}>📹</span>}
+                        {h.proyector && <span className="admin-proyector-tag" title={`Proyector asignado: ${h.proyector}`}></span>}
                       </span>
                       <div className="admin-col admin-col--acciones" style={{ flex: '1' }}>
                         <div className="admin-acciones">
@@ -1705,7 +1692,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         <div className="crud-modal-backdrop">
           <div className="crud-modal">
             <div className="crud-modal-header">
-              <h3>{claseEdicion ? '📋 Editar Clase' : '➕ Crear Nueva Clase'}</h3>
+              <h3>{claseEdicion ? ' Editar Clase' : ' Crear Nueva Clase'}</h3>
               <button className="crud-modal-close" onClick={() => setModalAbierto(false)}>×</button>
             </div>
             <form onSubmit={guardarClaseDB} className="crud-modal-body">
@@ -1877,7 +1864,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         <div className="crud-modal-backdrop">
           <div className="crud-modal import-modal">
             <div className="crud-modal-header">
-              <h3>📥 Importador Inteligente de Horarios</h3>
+              <h3> Importador Inteligente de Horarios</h3>
               <button className="crud-modal-close" onClick={() => { setModalImportarAbierto(false); setClasesImportadas([]); }}>×</button>
             </div>
             <div className="crud-modal-body">
@@ -1887,14 +1874,14 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                   className={`import-tab-btn ${tabImportar === 'pdf' ? 'import-tab-btn--active' : ''}`}
                   onClick={() => setTabImportar('pdf')}
                 >
-                  📄 Cargar Archivo PDF
+                   Cargar Archivo PDF
                 </button>
                 <button
                   type="button"
                   className={`import-tab-btn ${tabImportar === 'texto' ? 'import-tab-btn--active' : ''}`}
                   onClick={() => setTabImportar('texto')}
                 >
-                  ✍️ Pegar Texto Plano
+                   Pegar Texto Plano
                 </button>
               </div>
 
@@ -1911,7 +1898,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                     }}
                     onClick={() => document.getElementById('import-file-input').click()}
                   >
-                    <span className="import-dropzone-icon">📁</span>
+                    <span className="import-dropzone-icon"></span>
                     <span className="import-dropzone-text">Arrastra tu PDF aquí o haz clic para buscar</span>
                     <span className="import-dropzone-subtext">Procesa automáticamente la cuadrícula de horarios oficiales de la UTJ</span>
                     <input
@@ -2288,70 +2275,6 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         </div>
       )}
 
-      {/* ─────────────────────────────────────────────
-         PESTAÑA 4: SOLICITUDES DE EQUIPO
-         ───────────────────────────────────────────── */}
-      {tabActiva === 'solicitudes' && (
-        <div className="admin-header">
-          <div className="admin-header-top">
-            <div>
-              <h2 className="admin-title">Solicitudes de Equipo</h2>
-              <p className="admin-subtitle">Las solicitudes de los profesores se aplican automáticamente, aquí puedes revisarlas o cancelarlas.</p>
-            </div>
-          </div>
-
-          <div className="admin-tabla-container" style={{ marginTop: '1rem' }}>
-            <div className="admin-tabla">
-              <div className="admin-tabla-header" style={{ gridTemplateColumns: 'minmax(150px, 1.5fr) minmax(200px, 2fr) 120px 120px 100px' }}>
-                <span className="admin-col">Profesor</span>
-                <span className="admin-col">Clase (Materia / Grupo)</span>
-                <span className="admin-col">Equipo</span>
-                <span className="admin-col">Frecuencia</span>
-                <span className="admin-col">Acciones</span>
-              </div>
-
-              {solicitudes.length === 0 ? (
-                <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                  No hay solicitudes de equipo registradas.
-                </div>
-              ) : (
-                solicitudes.map(req => (
-                  <div key={req.id} className="admin-fila" style={{ gridTemplateColumns: 'minmax(150px, 1.5fr) minmax(200px, 2fr) 120px 120px 100px' }}>
-                    <div className="admin-col"><span className="admin-nombre">{req.profesorNombre || req.profesorId}</span></div>
-                    <div className="admin-col" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
-                      <span className="admin-nombre">{req.claseInfo?.materia}</span>
-                      <span className="admin-email">{req.claseInfo?.carrera} {req.claseInfo?.grupo} · {req.claseInfo?.dia} · {req.claseInfo?.salon}</span>
-                    </div>
-                    <div className="admin-col">
-                      <span className="admin-estado admin-estado--activo">{req.equipo?.join(', ')}</span>
-                    </div>
-                    <div className="admin-col">
-                      {req.tipo === 'recurrente' ? (
-                        <span className="admin-estado">Recurrente</span>
-                      ) : (
-                        <span className="admin-estado" style={{ background: '#e3f2fd', color: '#1565c0' }}>{req.fechaFocal}</span>
-                      )}
-                    </div>
-                    <div className="admin-col admin-acciones">
-                      <button 
-                        className="admin-btn admin-btn--eliminar" 
-                        title="Eliminar Solicitud"
-                        onClick={() => {
-                          if (window.confirm('¿Seguro que deseas eliminar esta solicitud?')) {
-                            eliminarSolicitudEquipo(req.id)
-                          }
-                        }}
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

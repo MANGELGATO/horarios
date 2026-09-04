@@ -35,7 +35,7 @@ function LoginPage() {
           </svg>
         </div>
         <h1 className="login-card__title">Dashboard de Horarios</h1>
-        <p className="login-card__subtitle">CCD · Ciclo 2026B</p>
+        <p className="login-card__subtitle">CCD · Ciclo 2026C</p>
         <div className="login-card__divider" />
         <p className="login-card__instruccion">Inicia sesión con tu cuenta institucional</p>
         <button className="login-card__btn-google" onClick={handleGoogle} disabled={cargando}>

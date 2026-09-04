@@ -109,6 +109,20 @@
   animation: proyector-pulse 1s ease-in-out infinite;
 }
 
+.proyector-panel__hint--prestamo {
+  color: #7c3aed;
+  background: #f5f3ff;
+}
+
+.proyector-card--prestamo {
+  border-left: 3px solid #7c3aed;
+}
+
+.proyector-card__proyector--prestamo {
+  background: #7c3aed;
+  color: white;
+}
+
 /* ── Sections ── */
 .proyector-panel__seccion + .proyector-panel__seccion {
   margin-top: var(--space-6);

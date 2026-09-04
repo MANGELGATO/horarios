@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import './WeeklyTable.css'
 import { consolidarClases } from '../../data/horarios'
 
@@ -38,7 +38,14 @@ function getColor(carrera) {
 }
 
 function WeeklyTable({ horarios, getBloqueById }) {
-  if (horarios.length === 0) {
+  const [isMixta, setIsMixta] = useState(false)
+
+  // Determinar los horarios a usar dependiendo de la modalidad mixta
+  const horariosProcesados = isMixta 
+    ? horarios.map(h => h.diaVirtual ? { ...h, dia: h.diaVirtual } : h)
+    : horarios;
+
+  if (horariosProcesados.length === 0) {
     return (
       <div className="weekly-empty">
         <span className="weekly-empty__icon">🔍</span>
@@ -48,8 +55,8 @@ function WeeklyTable({ horarios, getBloqueById }) {
   }
 
   // Detecta si hay matutino y/o vespertino en los resultados filtrados
-  const tieneMat = horarios.some(h => h.turno === 'Matutino')
-  const tieneVes = horarios.some(h => h.turno === 'Vespertino')
+  const tieneMat = horariosProcesados.some(h => h.turno === 'Matutino')
+  const tieneVes = horariosProcesados.some(h => h.turno === 'Vespertino')
 
   // Función que construye el mapa dia→bloque→[clases] para un turno dado
   const buildMap = (turno) => {
@@ -59,7 +66,7 @@ function WeeklyTable({ horarios, getBloqueById }) {
       map[dia] = {}
       bloques.forEach(b => { map[dia][b.id] = [] })
     })
-    horarios
+    horariosProcesados
       .filter(h => h.turno === turno)
       .forEach(h => {
         if (map[h.dia] && map[h.dia][h.bloque] !== undefined) {
@@ -79,6 +86,13 @@ function WeeklyTable({ horarios, getBloqueById }) {
 
   return (
     <div className="weekly-wrapper">
+      <div className="mixta-toggle-container">
+        <span className="mixta-toggle-label">Modalidad Mixta (Virtual)</span>
+        <label className="mixta-switch">
+          <input type="checkbox" checked={isMixta} onChange={(e) => setIsMixta(e.target.checked)} />
+          <span className="mixta-slider"></span>
+        </label>
+      </div>
       {tieneMat && (
         <TurnoTable
           turno="Matutino"

@@ -69,7 +69,7 @@ function InfoPage({ onClose }) {
             <rect x="22" y="22" width="14" height="14" rx="3" fill="currentColor" opacity="0.3"/>
           </svg>
           <h2 className="info-modal__title">Dashboard de Horarios CCD</h2>
-          <span className="info-modal__version">Ciclo 2026B</span>
+          <span className="info-modal__version">Ciclo 2026C</span>
         </div>
 
         {/* Leyenda */}

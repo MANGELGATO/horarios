@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import { collection, query, onSnapshot } from 'firebase/firestore'
+import { db } from '../../firebase'
 import './ProjectorPanel.css'
 import { enviarNotificacion, solicitarPermiso, NOTIFICATION_TAG } from '../../utils/notifications'
 
@@ -37,14 +39,38 @@ const playAlarma = () => {
 
 function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
   const [expandido, setExpandido] = useState(false)
+  const [prestamos, setPrestamos] = useState([])
   const alertadas = useRef(new Set())
   const alertadas10 = useRef(new Set())
   const alertadasTerminando = useRef(new Set())
+  const alertadasP10 = useRef(new Set())
+  const alertadasPFin = useRef(new Set())
+
   const ahora = new Date()
   const dias  = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
   const diaActual  = dias[ahora.getDay()]
   const horaActual = ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
   const esFindeSemana = ahora.getDay() === 0 || ahora.getDay() === 6
+
+  const hrStr = `${String(ahora.getHours()).padStart(2,'0')}:${String(ahora.getMinutes()).padStart(2,'0')}`
+  const hora10 = new Date(ahora.getTime() + 10 * 60000)
+  const hr10Str = `${String(hora10.getHours()).padStart(2,'0')}:${String(hora10.getMinutes()).padStart(2,'0')}`
+  const hoyStr = ahora.toISOString().split('T')[0]
+
+  useEffect(() => {
+    const q = query(collection(db, 'prestamos_proyectores'))
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      setPrestamos(data)
+    })
+    return unsubscribe
+  }, [])
+
+  // Filtrar préstamos del día de hoy Y de la fecha actual
+  const prestamosDiaActual = prestamos.filter(p => p.dia === diaActual && (!p.fecha || p.fecha === hoyStr))
+  const prestamosActivos   = prestamosDiaActual.filter(p => p.horaInicio <= hrStr && hrStr < p.horaFin)
+  const prestamosPor10     = prestamosDiaActual.filter(p => p.horaInicio === hr10Str)
+  const prestamosPorFin    = prestamosDiaActual.filter(p => p.horaFin === hrStr)
 
   const clasesConProyector = clases.filter(c => c.proyector)
 
@@ -77,7 +103,15 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
         )
       }
     })
-  }, [proximas10])
+    // Préstamos próximos
+    prestamosPor10.forEach(p => {
+      if (!alertadasP10.current.has(p.id)) {
+        alertadasP10.current.add(p.id)
+        playAlarma()
+        enviarNotificacion('Préstamo en 10 min', `${p.material} · ${p.aula} · ${p.maestro}`, NOTIFICATION_TAG.PROXIMA_10)
+      }
+    })
+  }, [proximas10, prestamosPor10.length])
 
   useEffect(() => {
     (terminando || []).forEach(c => {
@@ -92,7 +126,15 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
         )
       }
     })
-  }, [terminando])
+    // Préstamos por retirar
+    prestamosPorFin.forEach(p => {
+      if (!alertadasPFin.current.has(p.id)) {
+        alertadasPFin.current.add(p.id)
+        playAlarma()
+        enviarNotificacion('Retirar préstamo', `${p.material} · ${p.aula} · ${p.maestro}`, NOTIFICATION_TAG.TERMINANDO)
+      }
+    })
+  }, [terminando, prestamosPorFin.length])
 
   return (
     <section className={`proyector-panel${expandido ? ' proyector-panel--open' : ''}`}>
@@ -115,6 +157,11 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
               {clasesConProyector.length > 0 && (
                 <span className="proyector-panel__hint">{clasesConProyector.length} activo{clasesConProyector.length !== 1 ? 's' : ''}</span>
               )}
+              {prestamosActivos.length > 0 && (
+                <span className="proyector-panel__hint proyector-panel__hint--prestamo">
+                  {prestamosActivos.length} préstamo{prestamosActivos.length !== 1 ? 's' : ''}
+                </span>
+              )}
             </>
           )}
         </div>
@@ -133,12 +180,10 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
         <div className="proyector-panel__body">
           {esFindeSemana ? (
             <div className="proyector-panel__empty">
-              <span className="proyector-panel__empty-icon">📅</span>
               <p>Es fin de semana — no hay proyecciones programadas</p>
             </div>
-          ) : clasesConProyector.length === 0 && (!proximas10 || proximas10.length === 0) && (!terminando || terminando.length === 0) ? (
+          ) : clasesConProyector.length === 0 && (!proximas10 || proximas10.length === 0) && (!terminando || terminando.length === 0) && prestamosActivos.length === 0 && prestamosPor10.length === 0 && prestamosPorFin.length === 0 ? (
             <div className="proyector-panel__empty">
-              <span className="proyector-panel__empty-icon">🖥️</span>
               <p>No hay proyecciones activas ni próximas</p>
             </div>
           ) : (
@@ -146,7 +191,7 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
               {proximas10 && proximas10.length > 0 && (
                 <div className="proyector-panel__seccion">
                   <h3 className="proyector-panel__seccion-titulo proyector-panel__seccion-titulo--alerta">
-                    ⏰ Por comenzar
+                    Por comenzar
                   </h3>
                   <div className="proyector-panel__grid">
                     {proximas10.map((clase, i) => (
@@ -172,10 +217,30 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
                   </div>
                 </div>
               )}
+              {/* Préstamos próximos (en 10 min) */}
+              {prestamosPor10.length > 0 && (
+                <div className="proyector-panel__seccion">
+                  <h3 className="proyector-panel__seccion-titulo proyector-panel__seccion-titulo--alerta">Préstamos por comenzar</h3>
+                  <div className="proyector-panel__grid">
+                    {prestamosPor10.map(p => (
+                      <div key={p.id} className="proyector-card proyector-card--upcoming proyector-card--prestamo">
+                        <div className="proyector-card__top">
+                          <span className="proyector-card__proyector proyector-card__proyector--prestamo">{p.material}</span>
+                          <span className="proyector-card__salon">{p.aula}</span>
+                        </div>
+                        <div className="proyector-card__countdown">Inicia a las {p.horaInicio}</div>
+                        <div className="proyector-card__info">
+                          <p className="proyector-card__profesor">{p.maestro}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {terminando && terminando.length > 0 && (
                 <div className="proyector-panel__seccion">
                   <h3 className="proyector-panel__seccion-titulo proyector-panel__seccion-titulo--terminando">
-                    ⏳ Por retirar
+                    Por retirar
                   </h3>
                   <div className="proyector-panel__grid">
                     {terminando.map((clase, i) => (
@@ -201,6 +266,26 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
                   </div>
                 </div>
               )}
+              {/* Préstamos por retirar */}
+              {prestamosPorFin.length > 0 && (
+                <div className="proyector-panel__seccion">
+                  <h3 className="proyector-panel__seccion-titulo proyector-panel__seccion-titulo--terminando">Préstamos por retirar</h3>
+                  <div className="proyector-panel__grid">
+                    {prestamosPorFin.map(p => (
+                      <div key={p.id} className="proyector-card proyector-card--ending proyector-card--prestamo">
+                        <div className="proyector-card__top">
+                          <span className="proyector-card__proyector proyector-card__proyector--prestamo">{p.material}</span>
+                          <span className="proyector-card__salon">{p.aula}</span>
+                        </div>
+                        <div className="proyector-card__countdown">Termina a las {p.horaFin}</div>
+                        <div className="proyector-card__info">
+                          <p className="proyector-card__profesor">{p.maestro}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {clasesConProyector.length > 0 && (
                 <div className="proyector-panel__seccion">
                   <h3 className="proyector-panel__seccion-titulo">En vivo</h3>
@@ -219,6 +304,25 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
                           </span>
                           <p className="proyector-card__materia">{clase.materia}</p>
                           <p className="proyector-card__profesor">{clase.profesor}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {prestamosActivos.length > 0 && (
+                <div className="proyector-panel__seccion">
+                  <h3 className="proyector-panel__seccion-titulo">Préstamos en curso</h3>
+                  <div className="proyector-panel__grid">
+                    {prestamosActivos.map(p => (
+                      <div key={p.id} className="proyector-card proyector-card--prestamo">
+                        <div className="proyector-card__top">
+                          <span className="proyector-card__proyector proyector-card__proyector--prestamo">{p.material}</span>
+                          <span className="proyector-card__salon">{p.aula}</span>
+                        </div>
+                        <div className="proyector-card__countdown">{p.horaInicio} – {p.horaFin}</div>
+                        <div className="proyector-card__info">
+                          <p className="proyector-card__profesor">{p.maestro}</p>
                         </div>
                       </div>
                     ))}
