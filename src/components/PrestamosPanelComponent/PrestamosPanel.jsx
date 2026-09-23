@@ -122,6 +122,8 @@ function PrestamosPanel() {
       const hr10Str = `${String(hora10.getHours()).padStart(2, '0')}:${String(hora10.getMinutes()).padStart(2, '0')}`
 
       prestamos.forEach(p => {
+        if (p.dia !== getDiaActual()) return;
+        
         if (p.horaInicio === hr10Str && !alertadas10.current.has(p.id)) {
           alertadas10.current.add(p.id)
           playAlarma()

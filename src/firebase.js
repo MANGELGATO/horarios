@@ -38,6 +38,7 @@ const ADMIN_EMAILS = [
   'miguel.garcia@utj.edu.mx',
   'jose.rodriguez@utj.edu.mx',
   'Josecarlosdominguezdiaz3@gmail.com',
+  'carlos.dominguez@utj.edu.mx',
 ];
 
 const PROFESOR_EMAILS = {
@@ -287,16 +288,23 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
 
     const fotoActualizada = usuarioFirebase.photoURL || data.foto;
 
+    let rolDefinitivo = data.rol;
+    if (esAdminEmail && data.rol !== 'admin') {
+      rolDefinitivo = 'admin';
+    }
+
     await updateDoc(userRef, {
       ultimoAcceso: serverTimestamp(),
       nombre: usuarioFirebase.displayName || data.nombre,
       foto: fotoActualizada,
+      rol: rolDefinitivo
     });
 
     return {
       ...data,
       nombre: usuarioFirebase.displayName || data.nombre,
       foto: fotoActualizada,
+      rol: rolDefinitivo,
       ultimoAcceso: new Date(),
     };
   } catch (err) {

@@ -66,8 +66,8 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
     return unsubscribe
   }, [])
 
-  // Filtrar préstamos del día de hoy Y de la fecha actual
-  const prestamosDiaActual = prestamos.filter(p => p.dia === diaActual && (!p.fecha || p.fecha === hoyStr))
+  // Filtrar préstamos del día de hoy (recurrentes)
+  const prestamosDiaActual = prestamos.filter(p => p.dia === diaActual)
   const prestamosActivos   = prestamosDiaActual.filter(p => p.horaInicio <= hrStr && hrStr < p.horaFin)
   const prestamosPor10     = prestamosDiaActual.filter(p => p.horaInicio === hr10Str)
   const prestamosPorFin    = prestamosDiaActual.filter(p => p.horaFin === hrStr)
