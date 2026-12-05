@@ -25,6 +25,7 @@ dist-ssr
 
 # Firebase service account (NO SUBIR A GIT)
 serviceAccountKey.json
+*firebase-adminsdk*.json
 *.private.key
 
 # Archivos temporales y de trabajo
