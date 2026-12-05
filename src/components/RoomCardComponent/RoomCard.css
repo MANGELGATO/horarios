@@ -60,10 +60,10 @@
   letter-spacing: 0.05em;
 }
 
-.room-chip--dsm   { background: #e0f0fb; color: #006494; }
-.room-chip--evnd  { background: #fef0e0; color: #da7101; }
-.room-chip--idgs  { background: #edf7ed; color: #437a22; }
-.room-chip--ievnd { background: #f3eefe; color: #7a39bb; }
+.room-chip--dsm   { background: rgba(0, 187, 203, 0.15); color: var(--mc-blue); }
+.room-chip--evnd  { background: rgba(222, 223, 64, 0.18); color: var(--mc-yellow); }
+.room-chip--idgs  { background: rgba(98, 203, 92, 0.15); color: var(--mc-green); }
+.room-chip--ievnd { background: rgba(211, 103, 193, 0.16); color: var(--mc-secondary); }
 .room-chip--default { background: var(--color-bg); color: var(--color-text-muted); }
 
 /* ── Días ── */
@@ -98,10 +98,10 @@
   border-left: 3px solid currentColor;
 }
 
-.room-item--dsm   { background: #f0f7fd; color: #006494; }
-.room-item--evnd  { background: #fef8f0; color: #da7101; }
-.room-item--idgs  { background: #f3faf3; color: #437a22; }
-.room-item--ievnd { background: #f8f4fe; color: #7a39bb; }
+.room-item--dsm   { background: rgba(0, 187, 203, 0.11); color: var(--mc-blue); }
+.room-item--evnd  { background: rgba(222, 223, 64, 0.11); color: var(--mc-yellow); }
+.room-item--idgs  { background: rgba(98, 203, 92, 0.11); color: var(--mc-green); }
+.room-item--ievnd { background: rgba(211, 103, 193, 0.12); color: var(--mc-secondary); }
 .room-item--default { background: var(--color-bg); color: var(--color-border); }
 
 .room-item__hora {

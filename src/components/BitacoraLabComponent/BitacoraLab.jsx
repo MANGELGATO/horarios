@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Trash2, Printer } from 'lucide-react'
 import { db, eliminarRegistroBitacora, LABORATORIOS } from '../../firebase'
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore'
 import BitacoraForm from './BitacoraForm'
@@ -158,11 +159,11 @@ function BitacoraLab({ usuario, clasePrellenada, onLimpiarPrellenado }) {
                       <td>{r.horaEntrada || '??'}-{r.horaSalida || '??'}</td>
                       {esAdmin && (
                         <td>
-                          <button className="bl-btn-del" onClick={async () => {
+                          <button className="bl-btn-del" title="Eliminar registro" onClick={async () => {
                             if (confirm('¿Eliminar este registro?')) {
                               await eliminarRegistroBitacora(r.id)
                             }
-                          }}>🗑</button>
+                          }}><Trash2 size={15} /></button>
                         </td>
                       )}
                     </tr>
@@ -214,7 +215,9 @@ function PrintView({ laboratorio, registros, onVolver }) {
     <div className="bl-print-page-wrapper">
       <div className="bl-print-toolbar no-print">
         <button onClick={onVolver}>← Volver</button>
-        <button onClick={() => window.print()} className="bl-print-toolbar-btn">🖨 Imprimir Bitácora</button>
+        <button onClick={() => window.print()} className="bl-print-toolbar-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <Printer size={15} /> Imprimir Bitácora
+        </button>
       </div>
       <PrintViewContent laboratorio={laboratorio} registros={registros} />
     </div>

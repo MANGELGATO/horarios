@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import { guardarSolicitudEquipo } from '../../firebase'
 import './SolicitudEquipoModal.css'
 
@@ -60,7 +61,9 @@ function SolicitudEquipoModal({ usuario, horariosProfesor, onClose }) {
       <div className="solicitud-modal">
         <div className="solicitud-modal__header">
           <h2>Solicitar Equipo</h2>
-          <button className="solicitud-modal__close" onClick={onClose} disabled={guardando}>✕</button>
+          <button className="solicitud-modal__close" onClick={onClose} disabled={guardando} aria-label="Cerrar">
+            <X size={18} />
+          </button>
         </div>
 
         <form className="solicitud-modal__form" onSubmit={handleSubmit}>

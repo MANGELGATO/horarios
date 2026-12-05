@@ -7,6 +7,15 @@
   z-index: 100;
 }
 
+.navbar::after {
+  content: "";
+  display: block;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(to right, var(--mc-gradient));
+  opacity: 0.7;
+}
+
 .navbar__inner {
   max-width: auto;
   margin: 0 auto;
@@ -44,10 +53,15 @@
 }
 
 .navbar__title {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1.2;
+  font-family: var(--brand-font);
+  font-size: clamp(0.95rem, 0.85rem + 0.35vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  background-image: linear-gradient(-2deg, var(--mc-secondary) 10%, var(--mc-primary) 75%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .navbar__subtitle {
@@ -108,8 +122,8 @@
   white-space: nowrap;
 }
 
-.badge--matutino  { background: #e0f0fb; color: #006494; }
-.badge--vespertino{ background: #f0eafd; color: #7a39bb; }
+.badge--matutino  { background: var(--color-matutino); color: var(--color-matutino-txt); border: 1px solid rgba(0, 187, 203, 0.3); }
+.badge--vespertino{ background: var(--color-vespertino); color: var(--color-vespertino-txt); border: 1px solid rgba(211, 103, 193, 0.3); }
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
@@ -231,21 +245,28 @@
 }
 
 .navbar__user-rol--estudiante {
-  color: #2e7d32;
-  background: #e8f5e9;
-  border-color: #a5d6a7;
+  color: var(--mc-green);
+  background: rgba(98, 203, 92, 0.14);
+  border-color: rgba(98, 203, 92, 0.35);
 }
 
 .navbar__user-rol--docente {
-  color: #1565c0;
-  background: #e3f2fd;
-  border-color: #90caf9;
+  color: var(--mc-blue);
+  background: rgba(0, 187, 203, 0.14);
+  border-color: rgba(0, 187, 203, 0.35);
+}
+
+.navbar__user-rol--servicio,
+.navbar__user-rol--soporte {
+  color: var(--mc-primary);
+  background: var(--color-primary-soft);
+  border-color: rgba(171, 121, 214, 0.4);
 }
 
 .navbar__user-rol--admin, .navbar__user-rol--superadmin {
-  color: #c62828;
-  background: #fce4ec;
-  border-color: #ef9a9a;
+  color: var(--mc-secondary);
+  background: rgba(211, 103, 193, 0.16);
+  border-color: rgba(211, 103, 193, 0.4);
 }
 
 .navbar__logout-btn {

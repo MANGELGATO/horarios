@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import './RoomCard.css'
 import { consolidarClases } from '../../data/horarios'
 
@@ -65,7 +66,7 @@ function getRoomIcon(salon) {
   )
 }
 
-function RoomCard({ salon, clases }) {
+function RoomCard({ salon, clases, onReportarFalla }) {
   const porDia = {}
   DIAS.forEach(d => { porDia[d] = clases.filter(c => c.dia === d) })
 
@@ -79,7 +80,31 @@ function RoomCard({ salon, clases }) {
           {getRoomIcon(salon)}
           <h3 className="room-card__name">{salon}</h3>
         </div>
-        <span className="room-card__count">{totalClases} clase{totalClases !== 1 ? 's' : ''}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          {onReportarFalla && (
+            <button
+              type="button"
+              onClick={() => onReportarFalla(salon)}
+              title="Reportar falla en este salón"
+              style={{
+                background: 'transparent',
+                border: '1px solid var(--color-border)',
+                borderRadius: '6px',
+                padding: '0.18rem 0.45rem',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                color: 'var(--color-text-muted)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <AlertTriangle size={12} /> Falla
+            </button>
+          )}
+          <span className="room-card__count">{totalClases} clase{totalClases !== 1 ? 's' : ''}</span>
+        </div>
       </div>
       <div className="room-card__carreras">
         {careers.map(c => (

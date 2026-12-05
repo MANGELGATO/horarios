@@ -42,12 +42,12 @@
   padding: 0.55rem 1.25rem;
   border: none;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary), #0891b2);
+  background: linear-gradient(135deg, var(--color-primary), var(--mc-secondary));
   color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(1,105,111,0.25);
+  box-shadow: 0 4px 12px rgba(171, 121, 214, 0.28);
   transition: filter 0.15s;
 }
 .bl-btn-nuevo:hover { filter: brightness(1.1); }
@@ -139,12 +139,12 @@
   padding: 0.55rem 1.25rem;
   border: none;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary), #0891b2);
+  background: linear-gradient(135deg, var(--color-primary), var(--mc-secondary));
   color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(1, 105, 111, 0.25);
+  box-shadow: 0 4px 12px rgba(171, 121, 214, 0.28);
   transition: filter 0.15s, transform 0.15s;
   display: flex;
   align-items: center;
@@ -358,7 +358,7 @@
   font-weight: 600;
 }
 .bl-print-toolbar-btn {
-  background: linear-gradient(135deg, var(--color-primary), #0891b2) !important;
+  background: linear-gradient(135deg, var(--color-primary), var(--mc-secondary)) !important;
   color: #fff !important;
   border-color: transparent !important;
   font-weight: 700 !important;

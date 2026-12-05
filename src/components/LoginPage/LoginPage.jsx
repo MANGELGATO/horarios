@@ -34,8 +34,8 @@ function LoginPage() {
             <rect x="22" y="22" width="14" height="14" rx="3" fill="currentColor" opacity="0.3" />
           </svg>
         </div>
-        <h1 className="login-card__title">Dashboard de Horarios</h1>
-        <p className="login-card__subtitle">CCD · Ciclo 2026C</p>
+        <h1 className="login-card__title">Sistema Integral UTJ-CCD</h1>
+        <p className="login-card__subtitle">Horarios · Laboratorios · Soporte · 2026C</p>
         <div className="login-card__divider" />
         <p className="login-card__instruccion">Inicia sesión con tu cuenta institucional</p>
         <button className="login-card__btn-google" onClick={handleGoogle} disabled={cargando}>

@@ -1,25 +1,39 @@
 /* ════════════════════════════════════════
-   TOKENS
+   TOKENS — MODERN CSS DESIGN SYSTEM
+   Inspirado en moderncss.dev (paleta espectral + tipografía Kanit / Baloo 2)
 ════════════════════════════════════════ */
 :root {
-  --color-bg:           #f7f6f2;
-  --color-surface:      #ffffff;
-  --color-border:       rgba(0, 0, 0, 0.08);
-  --color-text:         #1a1916;
-  --color-text-muted:   #6b6a66;
-  --color-primary:      #01696f;
-  --color-primary-soft: #e0f0f0;
-  --color-matutino:     #0064941a;
-  --color-matutino-txt: #006494;
-  --color-vespertino:   #7a39bb1a;
-  --color-vespertino-txt:#7a39bb;
+  /* Espectro cromático ModernCSS (versión accesible modo claro) */
+  --mc-primary:         #7e3fb8;
+  --mc-on-primary:      #ffffff;
+  --mc-secondary:       #c03fa8;
+  --mc-blue:            #0097a7;
+  --mc-green:           #2ea44f;
+  --mc-yellow:          #ca8a04;
+  --mc-danger:          #e11d48;
+  --mc-gradient:        #d367c1 10%, #dedf40 25%, #62cb5c 50%, #00bbcb 75%, #ab79d6 90%;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --color-bg:           #f4f2f9;
+  --color-surface:      #ffffff;
+  --color-surface-2:    #faf9fd;
+  --color-border:       rgba(53, 29, 74, 0.12);
+  --color-text:         #1e1c22;
+  --color-text-muted:   #5e5a6d;
+  --color-text-faint:   #9792a8;
+  --color-primary:      var(--mc-primary);
+  --color-primary-soft: rgba(126, 63, 184, 0.11);
+  --color-matutino:     rgba(0, 151, 167, 0.12);
+  --color-matutino-txt: #007f8d;
+  --color-vespertino:   rgba(192, 63, 168, 0.12);
+  --color-vespertino-txt:#a6298f;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: 16px;
 
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.07);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.09);
+  --shadow-sm: 0 2px 6px rgba(30, 28, 34, 0.06);
+  --shadow-md: 0 8px 20px rgba(30, 28, 34, 0.1);
+  --shadow-lg: 0 16px 36px rgba(30, 28, 34, 0.14);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -27,38 +41,53 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
   --space-12: 3rem;
 
-  --text-xs:   clamp(0.75rem,  0.7rem  + 0.25vw, 0.875rem);
-  --text-sm:   clamp(0.875rem, 0.8rem  + 0.35vw, 1rem);
-  --text-base: clamp(1rem,     0.95rem + 0.25vw, 1.125rem);
-  --text-lg:   clamp(1.125rem, 1rem    + 0.75vw, 1.5rem);
-  --text-xl:   clamp(1.25rem,  1.1rem  + 0.75vw, 1.75rem);
+  --text-xs:   clamp(0.75rem,  0.7rem  + 0.2vw, 0.85rem);
+  --text-sm:   clamp(0.875rem, 0.82rem + 0.25vw, 0.96rem);
+  --text-base: clamp(0.96rem,  0.92rem + 0.2vw, 1.05rem);
+  --text-lg:   clamp(1.15rem,  1.02rem + 0.6vw, 1.45rem);
+  --text-xl:   clamp(1.35rem,  1.15rem + 0.75vw, 1.85rem);
 
-  --font-body: 'Inter', system-ui, sans-serif;
+  --brand-font:     'Kanit', system-ui, sans-serif;
+  --brand-font-alt: 'Baloo 2', system-ui, sans-serif;
+  --font-body:      'Inter', system-ui, sans-serif;
 
-  --transition: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition: 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root.dark-mode {
-  --color-bg:           #0a0a0c;
-  --color-surface:      #121215;
-  --color-border:       rgba(255, 255, 255, 0.08);
-  --color-text:         #f4f4f5;
-  --color-text-muted:   #a1a1aa;
-  --color-primary:      #0891b2;
-  --color-primary-soft: rgba(8, 145, 178, 0.15);
-  --color-matutino:     rgba(56, 189, 248, 0.15);
-  --color-matutino-txt: #38bdf8;
-  --color-vespertino:   rgba(192, 132, 252, 0.15);
-  --color-vespertino-txt:#c084fc;
+  /* Paleta exacta ModernCSS.dev (dark-first charcoal + neón pastel) */
+  --mc-primary:         #ab79d6;
+  --mc-on-primary:      #351d4a;
+  --mc-secondary:       #d367c1;
+  --mc-blue:            #00bbcb;
+  --mc-green:           #62cb5c;
+  --mc-yellow:          #dedf40;
+  --mc-danger:          #fb7185;
 
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.6);
+  --color-bg:           #27272c;
+  --color-surface:      #1e1c22;
+  --color-surface-2:    #23212a;
+  --color-border:       rgba(197, 197, 206, 0.15);
+  --color-text:         #ffffff;
+  --color-text-muted:   #c5c5ce;
+  --color-text-faint:   #8e8e9c;
+  --color-primary:      var(--mc-primary);
+  --color-primary-soft: rgba(171, 121, 214, 0.16);
+  --color-matutino:     rgba(0, 187, 203, 0.15);
+  --color-matutino-txt: #00bbcb;
+  --color-vespertino:   rgba(211, 103, 193, 0.16);
+  --color-vespertino-txt:#d367c1;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.38);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.62);
 }
 
 /* ════════════════════════════════════════
-   RESET BASE
+   RESET BASE + TOQUES MODERN CSS
 ════════════════════════════════════════ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
@@ -68,7 +97,18 @@ body {
   color: var(--color-text);
   background: var(--color-bg);
   min-height: 100dvh;
+  border-top: 6px solid transparent;
+  border-image: linear-gradient(to right, var(--mc-gradient)) 1;
   transition: background-color var(--transition), color var(--transition);
+}
+::selection {
+  background-color: #dedf40;
+  color: #27272c;
+  -webkit-text-fill-color: #27272c;
+}
+h1, h2, h3 {
+  font-family: var(--brand-font-alt);
+  letter-spacing: 0.01em;
 }
 button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }
 img, svg { display: block; }
@@ -216,9 +256,9 @@ img, svg { display: block; }
 }
 
 .btn-exportar:hover {
-  border-color: #2d8a4e;
-  color: #2d8a4e;
-  background: #e8f5e9;
+  border-color: var(--mc-blue);
+  color: var(--mc-blue);
+  background: var(--color-matutino);
 }
 
 .btn-ayuda-ics {
@@ -405,11 +445,11 @@ img, svg { display: block; }
 }
 
 .ocupacion-card--libre {
-  border-left: 3px solid #4ade80;
+  border-left: 3px solid var(--mc-green);
 }
 
 .ocupacion-card--ocupado {
-  border-left: 3px solid #ef4444;
+  border-left: 3px solid var(--mc-secondary);
 }
 
 .ocupacion-card-header {
@@ -427,11 +467,11 @@ img, svg { display: block; }
 }
 
 .ocupacion-card-estado-dot--libre {
-  background: #4ade80;
+  background: var(--mc-green);
 }
 
 .ocupacion-card-estado-dot--ocupado {
-  background: #ef4444;
+  background: var(--mc-secondary);
 }
 
 .ocupacion-card-nombre {
@@ -450,13 +490,13 @@ img, svg { display: block; }
 }
 
 .ocupacion-card-estado-texto--libre {
-  background: #e8f5e9;
-  color: #2d8a4e;
+  background: rgba(98, 203, 92, 0.16);
+  color: var(--mc-green);
 }
 
 .ocupacion-card-estado-texto--ocupado {
-  background: #fef2f2;
-  color: #dc2626;
+  background: rgba(211, 103, 193, 0.16);
+  color: var(--mc-secondary);
 }
 
 .ocupacion-card-clases {
@@ -555,17 +595,10 @@ svg {
   transition: color var(--transition);
 }
 
-/* Forzar color de texto base para SVGs que no estén dentro de elementos con color definido */
-.app svg {
-  color: var(--color-text);
-}
-
-/* Iconos específicos que deben mantener su color primario o heredado */
-.navbar__logo svg,
-.btn-primary svg,
-.vs-btn svg,
-.view-selector__btn svg {
+.app svg,
+.lucide {
   color: inherit;
+  flex-shrink: 0;
 }
 
 .dark-mode .conflicto-card--alta {
@@ -587,13 +620,119 @@ svg {
 }
 
 .dark-mode .ocupacion-card-estado-texto--libre {
-  background: #052e16;
-  color: #4ade80;
+  background: rgba(98, 203, 92, 0.18);
+  color: #62cb5c;
 }
 
 .dark-mode .ocupacion-card-estado-texto--ocupado {
-  background: #450a0a;
-  color: #fca5a5;
+  background: rgba(211, 103, 193, 0.18);
+  color: #d367c1;
 }
 
 
+
+/* ── Banner de Aviso Global (config/sistema) ── */
+.system-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: 0.6rem var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border);
+  position: relative;
+}
+
+.system-banner--info {
+  background: rgba(0, 187, 203, 0.14);
+  color: var(--mc-blue);
+}
+
+.system-banner--warning {
+  background: rgba(222, 223, 64, 0.18);
+  color: var(--mc-yellow);
+}
+
+.system-banner--success {
+  background: rgba(98, 203, 92, 0.16);
+  color: var(--mc-green);
+}
+
+.system-banner__close {
+  position: absolute;
+  right: var(--space-4);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  opacity: 0.75;
+  transition: opacity var(--transition), background var(--transition);
+}
+
+.system-banner__close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Sub-vistas de Horario General (Semanal / Por salón / Por maestro) ── */
+.general-schedule-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.general-subtabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 0.6rem 0.9rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.general-subtabs__group {
+  display: inline-flex;
+  gap: 0.35rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  padding: 4px;
+  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+}
+
+.general-subtabs__btn {
+  padding: 0.42rem 0.95rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--brand-font-alt);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+
+.general-subtabs__btn:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.general-subtabs__btn--active {
+  background: var(--color-primary);
+  color: var(--mc-on-primary);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.general-subtabs__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}

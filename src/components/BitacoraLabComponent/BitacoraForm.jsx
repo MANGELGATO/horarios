@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { Check } from 'lucide-react'
 import { guardarRegistroBitacora, LABORATORIOS, ACTIVIDADES } from '../../firebase'
 import { horarios } from '../../data/horarios'
 import './BitacoraForm.css'
@@ -237,8 +238,8 @@ function BitacoraForm({ usuario, onClose, onGuardado, clasePrellenada }) {
 
           <div className="bf-footer">
             <button type="button" className="bf-btn-cancel" onClick={onClose} disabled={guardando}>Cancelar</button>
-            <button type="submit" className="bf-btn-submit" disabled={guardando}>
-              {guardando ? 'Guardando...' : '✓ Guardar Registro'}
+            <button type="submit" className="bf-btn-submit" disabled={guardando} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              {guardando ? 'Guardando...' : <><Check size={15} /> Guardar Registro</>}
             </button>
           </div>
         </form>

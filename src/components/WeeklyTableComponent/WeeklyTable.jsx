@@ -1,4 +1,5 @@
-import { memo, useState } from 'react'
+import { memo } from 'react'
+import { Search, Sun, Moon, Clock } from 'lucide-react'
 import './WeeklyTable.css'
 import { consolidarClases } from '../../data/horarios'
 
@@ -37,26 +38,19 @@ function getColor(carrera) {
   return map[primeraCarrera] || 'color-default'
 }
 
-function WeeklyTable({ horarios, getBloqueById }) {
-  const [isMixta, setIsMixta] = useState(false)
-
-  // Determinar los horarios a usar dependiendo de la modalidad mixta
-  const horariosProcesados = isMixta 
-    ? horarios.map(h => h.diaVirtual ? { ...h, dia: h.diaVirtual } : h)
-    : horarios;
-
-  if (horariosProcesados.length === 0) {
+function WeeklyTable({ horarios }) {
+  if (horarios.length === 0) {
     return (
       <div className="weekly-empty">
-        <span className="weekly-empty__icon">🔍</span>
+        <span className="weekly-empty__icon"><Search size={20} /></span>
         <p>Sin resultados — intenta cambiar los filtros</p>
       </div>
     )
   }
 
   // Detecta si hay matutino y/o vespertino en los resultados filtrados
-  const tieneMat = horariosProcesados.some(h => h.turno === 'Matutino')
-  const tieneVes = horariosProcesados.some(h => h.turno === 'Vespertino')
+  const tieneMat = horarios.some(h => h.turno === 'Matutino')
+  const tieneVes = horarios.some(h => h.turno === 'Vespertino')
 
   // Función que construye el mapa dia→bloque→[clases] para un turno dado
   const buildMap = (turno) => {
@@ -66,7 +60,7 @@ function WeeklyTable({ horarios, getBloqueById }) {
       map[dia] = {}
       bloques.forEach(b => { map[dia][b.id] = [] })
     })
-    horariosProcesados
+    horarios
       .filter(h => h.turno === turno)
       .forEach(h => {
         if (map[h.dia] && map[h.dia][h.bloque] !== undefined) {
@@ -86,13 +80,6 @@ function WeeklyTable({ horarios, getBloqueById }) {
 
   return (
     <div className="weekly-wrapper">
-      <div className="mixta-toggle-container">
-        <span className="mixta-toggle-label">Modalidad Mixta (Virtual)</span>
-        <label className="mixta-switch">
-          <input type="checkbox" checked={isMixta} onChange={(e) => setIsMixta(e.target.checked)} />
-          <span className="mixta-slider"></span>
-        </label>
-      </div>
       {tieneMat && (
         <TurnoTable
           turno="Matutino"
@@ -174,7 +161,7 @@ function TurnoTable({ turno, bloques, mapa }) {
     <div className="turno-block">
       {/* Etiqueta de turno */}
       <div className={`turno-block__label turno-block__label--${turno === 'Matutino' ? 'mat' : 'ves'}`}>
-        <span>{turno === 'Matutino' ? '☀️' : '🌙'}</span>
+        <span>{turno === 'Matutino' ? <Sun size={16} /> : <Moon size={16} />}</span>
         <span>Turno {turno}</span>
       </div>
 
@@ -215,7 +202,7 @@ function TurnoTable({ turno, bloques, mapa }) {
                             >
                               {esVirtual && <span className="clase-chip__virtual-badge">Virtual</span>}
                               <span className="clase-chip__materia">{c.materia}</span>
-                              <span className="clase-chip__time">🕒 {horarioTexto}</span>
+                              <span className="clase-chip__time"><Clock size={11} /> {horarioTexto}</span>
                               <span className="clase-chip__meta">
                                 {c.carrera} {c.grupo} · {c.salon}
                               </span>

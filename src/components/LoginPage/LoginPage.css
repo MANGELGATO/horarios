@@ -3,23 +3,38 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg);
+  background:
+    radial-gradient(circle at 18% 18%, rgba(171, 121, 214, 0.14), transparent 42%),
+    radial-gradient(circle at 82% 82%, rgba(0, 187, 203, 0.12), transparent 45%),
+    var(--color-bg);
   padding: var(--space-4);
 }
 
 .login-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1.5rem;
+  border-radius: 1.25rem;
   padding: var(--space-10) var(--space-8);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-4);
   box-shadow: var(--shadow-lg);
+  position: relative;
+  overflow: hidden;
   animation: slideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.login-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(to right, var(--mc-gradient));
 }
 
 @keyframes slideUp {
@@ -40,11 +55,16 @@
 }
 
 .login-card__title {
+  font-family: var(--brand-font);
   font-size: var(--text-xl);
   font-weight: 800;
-  color: var(--color-text);
+  letter-spacing: 0.02em;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.15;
+  background-image: linear-gradient(-2deg, var(--mc-secondary) 10%, var(--mc-primary) 75%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .login-card__subtitle {
@@ -56,7 +76,8 @@
 .login-card__divider {
   width: 100%;
   height: 1px;
-  background: var(--color-border);
+  background: linear-gradient(to right, var(--mc-gradient));
+  opacity: 0.65;
   margin: var(--space-2) 0;
 }
 
@@ -121,23 +142,25 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
-  width: calc(75% - var(--space-6));
-  padding: var(--space-3) var(--space-8);
-  border: 1px solid var(--color-border);
-  border-radius: var(--space-4);
-  background: var(--color-surface-2, #fff);
+  width: min(100%, 300px);
+  padding: var(--space-3) var(--space-6);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
   color: var(--color-text);
+  font-family: var(--brand-font-alt);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: box-shadow var(--transition), border-color var(--transition), background var(--transition);
+  transition: box-shadow var(--transition), border-color var(--transition), background var(--transition), transform var(--transition);
   margin-top: var(--space-2);
   align-self: center;
 }
 
 .login-card__btn-google:hover:not(:disabled) {
-  box-shadow: var(--shadow-md);
-  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft), var(--shadow-md);
+  background: var(--color-primary-soft);
+  transform: translateY(-1px);
 }
 
 .login-card__btn-google:disabled {

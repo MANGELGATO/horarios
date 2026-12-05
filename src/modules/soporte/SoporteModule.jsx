@@ -1,0 +1,33 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { SoporteProvider } from './SoporteContext';
+import SoporteLayout from './components/SoporteLayout';
+import SoporteDashboard from './pages/SoporteDashboard';
+import Asignaciones from './pages/Asignaciones';
+import Tickets from './pages/Tickets';
+import Laboratorios from './pages/Laboratorios';
+import Mantenimiento from './pages/Mantenimiento';
+import Quejas from './pages/Quejas';
+
+export default function SoporteModule({ usuario, horariosDinamicos, simulacion, ocupacion, systemConfig }) {
+  return (
+    <SoporteProvider
+      usuario={usuario}
+      horariosDinamicos={horariosDinamicos}
+      simulacion={simulacion}
+      ocupacion={ocupacion}
+      systemConfig={systemConfig}
+    >
+      <Routes>
+        <Route element={<SoporteLayout />}>
+          <Route index element={<SoporteDashboard />} />
+          <Route path="asignaciones" element={<Asignaciones />} />
+          <Route path="fallas" element={<Tickets />} />
+          <Route path="laboratorios" element={<Laboratorios />} />
+          <Route path="mantenimiento" element={<Mantenimiento />} />
+          <Route path="quejas" element={<Quejas />} />
+          <Route path="*" element={<Navigate to="/soporte" replace />} />
+        </Route>
+      </Routes>
+    </SoporteProvider>
+  );
+}

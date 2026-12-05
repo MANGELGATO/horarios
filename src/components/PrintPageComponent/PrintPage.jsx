@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Info } from 'lucide-react'
 import TabloideView from '../TabloideViewComponent/TabloideView'
 import './PrintPage.css'
 
@@ -62,7 +63,9 @@ function PrintPage({ horarios, salones, onVolver }) {
           )}
 
           <div className="print-page__tip">
-            💡 En el diálogo de impresión selecciona:
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
+              <Info size={15} /> En el diálogo de impresión selecciona:
+            </span>
             <ul style={{ margin: '8px 0 0 16px', padding: 0 }}>
               <li><strong>Tamaño: Tabloide (11×17)</strong></li>
               <li><strong>Orientación: Vertical (Retrato)</strong></li>

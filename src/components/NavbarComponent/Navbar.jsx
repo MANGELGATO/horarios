@@ -5,7 +5,9 @@ import './Navbar.css'
 const ETIQUETAS_ROL = {
   estudiante: 'Estudiante',
   docente: 'Docente',
-  servicio: 'Servicio',
+  servicio: 'Servicio Social',
+  soporte: 'Soporte Técnico',
+  administrativo: 'Administrativo UTJ',
   admin: 'Admin',
   superadmin: 'Super Admin',
 }
@@ -30,7 +32,7 @@ function AvatarUser({ foto, nombre }) {
   )
 }
 
-function Navbar({ usuario, onLogout, onInfoClick, turnoActual, tema, onToggleTema }) {
+function Navbar({ usuario, onLogout, onInfoClick, turnoActual, tema, onToggleTema, systemConfig }) {
   const navigate = useNavigate()
   return (
     <header className="navbar">
@@ -44,8 +46,8 @@ function Navbar({ usuario, onLogout, onInfoClick, turnoActual, tema, onToggleTem
             <rect x="22" y="22" width="14" height="14" rx="3" fill="currentColor" opacity="0.3" />
           </svg>
           <div>
-            <p className="navbar__title">Dashboard de Horarios</p>
-            <p className="navbar__subtitle">CCD · Ciclo 2026C</p>
+            <p className="navbar__title">{systemConfig?.nombreSistema || 'Sistema Integral UTJ-CCD'}</p>
+            <p className="navbar__subtitle">Horarios · Soporte · {systemConfig?.ciclo || 'Ciclo 2026C'}</p>
           </div>
         </button>
 

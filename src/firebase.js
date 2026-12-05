@@ -195,6 +195,16 @@ export function getProfesorPorEmail(email) {
   return buscarDocentePorEmail(email);
 }
 
+export function getEmailPorDocente(nombreProfesor) {
+  if (!nombreProfesor) return '';
+  const target = slugify(nombreProfesor);
+  for (const [email, nombre] of Object.entries(PROFESOR_EMAILS)) {
+    if (slugify(nombre) === target) return email;
+  }
+  const predichos = predecirCorreosParaDocente(nombreProfesor);
+  return predichos[0] || '';
+}
+
 export function dominioPermitido(email) {
   return email.endsWith(`@${DOMINIO_ESTUDIANTE}`) || email.endsWith(`@${DOMINIO_DOCENTE}`);
 }

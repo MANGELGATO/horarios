@@ -214,8 +214,9 @@ export const getTurnoActual = (simulacion) => {
     minutos = h * 60 + m;
   }
 
-  if (minutos >= 7 * 60 && minutos < 14 * 60 + 10) return 'Matutino';
-  if (minutos >= 15 * 60 + 30 && minutos < 21 * 60 + 20) return 'Vespertino';
+  // 06:30 a 14:10 -> Matutino | 14:11 a 21:20 -> Vespertino
+  if (minutos >= 6 * 60 + 30 && minutos <= 14 * 60 + 10) return 'Matutino';
+  if (minutos >= 14 * 60 + 11 && minutos <= 21 * 60 + 20) return 'Vespertino';
   return null;
 };
 

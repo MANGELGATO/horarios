@@ -66,8 +66,14 @@ function ProjectorPanel({ clases, proximas, proximas10, terminando }) {
     return unsubscribe
   }, [])
 
-  // Filtrar préstamos del día de hoy (recurrentes)
-  const prestamosDiaActual = prestamos.filter(p => p.dia === diaActual)
+  // Filtrar préstamos aprobados aplicables al día de hoy (fijos semanales + temporales de hoy no devueltos)
+  const prestamosDiaActual = prestamos.filter(p => {
+    if ((p.estadoAprobacion || 'aprobado') !== 'aprobado') return false
+    if (p.tipo === 'temporal') {
+      return !p.devuelto && p.fecha === hoyStr
+    }
+    return p.dia === diaActual
+  })
   const prestamosActivos   = prestamosDiaActual.filter(p => p.horaInicio <= hrStr && hrStr < p.horaFin)
   const prestamosPor10     = prestamosDiaActual.filter(p => p.horaInicio === hr10Str)
   const prestamosPorFin    = prestamosDiaActual.filter(p => p.horaFin === hrStr)

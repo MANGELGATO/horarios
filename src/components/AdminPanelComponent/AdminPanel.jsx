@@ -1,13 +1,18 @@
 // AdminPanel.jsx
 import { useState, useEffect, useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, writeBatch, addDoc } from 'firebase/firestore'
 import { db, eliminarSolicitudEquipo, autorizarCorreo, eliminarCorreoAutorizado } from '../../firebase'
+import AdminConfigTab from './AdminConfigTab'
+import AdminAccesosTab from './AdminAccesosTab'
+import { descargarCSV, descargarJSON, fechaHoyArchivo } from './exportUtils'
 import './AdminPanel.css'
 
-const ROLES = ['estudiante', 'docente', 'servicio', 'administrativo', 'admin']
-const ETIQUETAS_ROL = { estudiante: 'Estudiante', docente: 'Docente', servicio: 'Servicio', administrativo: 'Administrativo', admin: 'Admin', superadmin: 'Super Admin' }
-const ETIQUETAS_CORTAS = { estudiante: 'Estu', docente: 'Doc', servicio: 'Serv', administrativo: 'Admini', admin: 'Admin', superadmin: 'S.Admin' }
-const COLORES_ROL = { estudiante: '#2e7d32', docente: '#1565c0', servicio: '#6d28d9', administrativo: '#e65100', admin: '#c62828', superadmin: '#b71c1c' }
+const ROLES = ['estudiante', 'docente', 'servicio', 'soporte', 'administrativo', 'admin']
+const ETIQUETAS_ROL = { estudiante: 'Estudiante', docente: 'Docente', servicio: 'Servicio Social', soporte: 'Soporte Técnico', administrativo: 'Administrativo UTJ', admin: 'Admin', superadmin: 'Super Admin' }
+const ETIQUETAS_CORTAS = { estudiante: 'Estu', docente: 'Doc', servicio: 'Serv', soporte: 'Sop', administrativo: 'Admini', admin: 'Admin', superadmin: 'S.Admin' }
+const COLORES_ROL = { estudiante: '#2e7d32', docente: '#1565c0', servicio: '#6d28d9', soporte: '#00763c', administrativo: '#e65100', admin: '#c62828', superadmin: '#b71c1c' }
 
 // ── Helpers e Inteligencia de Parseo para PDF y Texto ──
 
@@ -536,13 +541,22 @@ export function parsearHorariosDeTexto(texto, defaultCarrera = 'DSM', defaultTur
   return clases;
 }
 
-function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
-  const [tabActiva, setTabActiva] = useState('usuarios')
+function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVista, systemConfig, conflictosCount = 0 }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const adminSegments = location.pathname.replace(/^\/admin\/?/, '').split('/').filter(Boolean)
+  const rawSub = adminSegments[0] || ''
+  const tabActiva = ['usuarios', 'horarios', 'accesos', 'config'].includes(rawSub) ? rawSub : ''
+  const rolSubruta = tabActiva === 'accesos' ? (adminSegments[1] || '') : ''
+  const irASeccion = (sub) => navigate(sub ? `/admin/${sub}` : '/admin')
+
+  const [planAdminHorarios, setPlanAdminHorarios] = useState('normal')
+  const coleccionHorarios = planAdminHorarios === 'mixta' ? 'horarios_mixto' : 'horarios'
+  const horariosActivosAdmin = planAdminHorarios === 'mixta' ? horariosMixto : horariosDinamicos
+
   const [usuarios, setUsuarios] = useState([])
   const [solicitudes, setSolicitudes] = useState([])
   const [correosAutorizados, setCorreosAutorizados] = useState([])
-  const [nuevoCorreoAuth, setNuevoCorreoAuth] = useState('')
-  const [nuevoRolAuth, setNuevoRolAuth] = useState('docente')
   const [cargando, setCargando] = useState(true)
   const [editandoRol, setEditandoRol] = useState(null)
   const [mensaje, setMensaje] = useState('')
@@ -552,6 +566,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
   const [paginaUsuarios, setPaginaUsuarios] = useState(1)
   const [paginaHorarios, setPaginaHorarios] = useState(1)
   const ITEMS_POR_PAGINA = 50
+
+  // Filtros de Usuarios
+  const [busquedaUsuario, setBusquedaUsuario] = useState('')
+  const [filtroRolUsuario, setFiltroRolUsuario] = useState('Todos')
+  const [filtroEstadoUsuario, setFiltroEstadoUsuario] = useState('Todos')
+
+  useEffect(() => { setPaginaUsuarios(1) }, [busquedaUsuario, filtroRolUsuario, filtroEstadoUsuario])
 
   // Estados del CRUD de Horarios
   const [filtroCarrera, setFiltroCarrera] = useState('Todas')
@@ -754,7 +775,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
       return;
     }
     
-    if (!confirm(`¿Seguro que deseas importar ${clasesAImportar.length} clases al horario dinámico de Firestore?`)) {
+    if (!confirm(`¿Seguro que deseas importar ${clasesAImportar.length} clases al vaciado de ${planAdminHorarios === 'mixta' ? 'Modalidad Mixta (horarios_mixto)' : 'Plan Normal (horarios)'}?`)) {
       return;
     }
     
@@ -765,7 +786,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         const chunk = clasesAImportar.slice(i, i + BATCH_LIMIT);
         
         chunk.forEach(clase => {
-          const docRef = doc(collection(db, 'horarios'));
+          const docRef = doc(collection(db, coleccionHorarios));
           batch.set(docRef, {
             carrera: clase.carrera,
             carreraLabel: clase.carrera,
@@ -898,10 +919,10 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
       }
 
       if (claseEdicion) {
-        await updateDoc(doc(db, 'horarios', claseEdicion.id), docData)
+        await updateDoc(doc(db, coleccionHorarios, claseEdicion.id), docData)
         mostrarMensaje('Clase actualizada con éxito')
       } else {
-        await addDoc(collection(db, 'horarios'), docData)
+        await addDoc(collection(db, coleccionHorarios), docData)
         mostrarMensaje('Clase creada con éxito')
       }
       setModalAbierto(false)
@@ -915,7 +936,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
   const eliminarClaseDB = async (claseId) => {
     if (!confirm('¿Eliminar esta clase permanentemente del horario?')) return
     try {
-      await deleteDoc(doc(db, 'horarios', claseId))
+      await deleteDoc(doc(db, coleccionHorarios, claseId))
       mostrarMensaje('Clase eliminada')
     } catch (err) {
       console.error('Error al eliminar clase:', err)
@@ -1080,6 +1101,29 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
     setConfirmandoReset(false)
   }
 
+  const usuariosFiltrados = useMemo(() => {
+    const q = busquedaUsuario.trim().toLowerCase()
+    return usuarios.filter((u) => {
+      if (filtroRolUsuario !== 'Todos' && u.rol !== filtroRolUsuario) return false
+      if (filtroEstadoUsuario === 'Activos' && !u.activo) return false
+      if (filtroEstadoUsuario === 'Inactivos' && u.activo) return false
+      if (filtroEstadoUsuario === 'Sin configurar' && u.preferencias) return false
+      if (q) {
+        const nombre = (u.nombre || '').toLowerCase()
+        const email = (u.email || '').toLowerCase()
+        if (!nombre.includes(q) && !email.includes(q)) return false
+      }
+      return true
+    })
+  }, [usuarios, busquedaUsuario, filtroRolUsuario, filtroEstadoUsuario])
+
+  const conteoRoles = useMemo(() => ({
+    docentes: usuarios.filter((u) => u.rol === 'docente').length,
+    soporte: usuarios.filter((u) => u.rol === 'soporte' || u.rol === 'servicio').length,
+    admins: usuarios.filter((u) => u.rol === 'admin' || u.rol === 'superadmin').length,
+    inactivos: usuarios.filter((u) => !u.activo).length,
+  }), [usuarios])
+
   if (cargando) {
     return (
       <div className="admin-panel">
@@ -1235,11 +1279,11 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         { id: 8, label: 'Bloque 8 (13:20 - 14:10)' },
       ]
 
-  const filtrosCarreras = ['Todas', ...new Set(horariosDinamicos.map(h => h.carrera))].filter(Boolean).sort()
-  const filtrosTurnos = ['Todos', ...new Set(horariosDinamicos.map(h => h.turno))].filter(Boolean).sort()
-  const filtrosSalones = ['Todos', ...new Set(horariosDinamicos.map(h => h.salon))].filter(Boolean).sort()
+  const filtrosCarreras = ['Todas', ...new Set(horariosActivosAdmin.map(h => h.carrera))].filter(Boolean).sort()
+  const filtrosTurnos = ['Todos', ...new Set(horariosActivosAdmin.map(h => h.turno))].filter(Boolean).sort()
+  const filtrosSalones = ['Todos', ...new Set(horariosActivosAdmin.map(h => h.salon))].filter(Boolean).sort()
 
-  const horariosFiltradosAdmin = horariosDinamicos.filter(h => {
+  const horariosFiltradosAdmin = horariosActivosAdmin.filter(h => {
     if (filtroCarrera !== 'Todas' && h.carrera !== filtroCarrera) return false
     if (filtroTurno !== 'Todos' && h.turno !== filtroTurno) return false
     if (filtroSalon !== 'Todos' && h.salon !== filtroSalon) return false
@@ -1252,31 +1296,165 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
     return true
   })
 
+  const exportarUsuariosCSV = () => {
+    descargarCSV(
+      usuariosFiltrados,
+      [
+        { label: 'Nombre', get: (u) => u.nombre || '' },
+        { label: 'Email', get: (u) => u.email || '' },
+        { label: 'Rol', get: (u) => u.rol || '' },
+        { label: 'Estado', get: (u) => (u.activo ? 'Activo' : 'Inactivo') },
+        { label: 'Carrera', get: (u) => u.preferencias?.carrera || '' },
+        { label: 'Grupo', get: (u) => u.preferencias?.grupo || '' },
+        { label: 'Turno', get: (u) => u.preferencias?.turno || '' },
+        { label: 'Docente', get: (u) => u.preferencias?.profesorLabel || '' },
+      ],
+      `usuarios-utjccd-${fechaHoyArchivo()}.csv`
+    )
+    mostrarMensaje(`Exportados ${usuariosFiltrados.length} usuarios a CSV`)
+  }
+
+  const ADMIN_SECCIONES = [
+    {
+      id: 'usuarios',
+      titulo: 'Gestión de Usuarios',
+      descripcion: 'Administra cuentas registradas, roles, activación, reinicio de preferencias y exportación CSV.',
+      metrica: `${usuarios.length} usuarios · ${conteoRoles.inactivos} inactivo${conteoRoles.inactivos !== 1 ? 's' : ''}`,
+      acento: 'purple',
+      icono: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      ),
+    },
+    {
+      id: 'horarios',
+      titulo: 'Gestión de Horarios',
+      descripcion: 'Crea, edita o elimina clases, importa PDFs/texto en lote, respalda en JSON y revisa conflictos.',
+      metrica: `${horariosDinamicos.length} clases${conflictosCount > 0 ? ` · ${conflictosCount} conflicto${conflictosCount !== 1 ? 's' : ''}` : ''}`,
+      acento: 'blue',
+      icono: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      ),
+    },
+    {
+      id: 'accesos',
+      titulo: 'Accesos y Roles',
+      descripcion: 'Control independiente por rol en cuadrícula: Administrativos UTJ, Soporte Técnico, Servicio Social, Docentes y Estudiantes.',
+      metrica: `5 roles · ${correosAutorizados.length} autorizado${correosAutorizados.length !== 1 ? 's' : ''}`,
+      acento: 'pink',
+      icono: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'config',
+      titulo: 'Configuración y Respaldos',
+      descripcion: 'Ciclo escolar, banner global de avisos, equipo de auto-asignación de soporte, salud y copias JSON/CSV.',
+      metrica: `${systemConfig?.ciclo || 'Ciclo 2026C'}${systemConfig?.avisoActivo ? ' · Aviso activo' : ''}`,
+      acento: 'green',
+      icono: (
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      ),
+    },
+  ]
+
+  const seccionActualMeta = ADMIN_SECCIONES.find((s) => s.id === tabActiva)
+
   return (
     <div className="admin-panel">
-      {/* ── Selector de Pestañas (Usuarios / Horarios) ── */}
-      <div className="admin-tabs no-print">
-        <button
-          className={`admin-tab-btn ${tabActiva === 'usuarios' ? 'admin-tab-btn--active' : ''}`}
-          onClick={() => setTabActiva('usuarios')}
-        >
-           Gestión de Usuarios
-        </button>
-        <button
-          className={`admin-tab-btn ${tabActiva === 'horarios' ? 'admin-tab-btn--active' : ''}`}
-          onClick={() => setTabActiva('horarios')}
-        >
-           Gestión de Horarios
-        </button>
-        <button
-          className={`admin-tab-btn ${tabActiva === 'accesos' ? 'admin-tab-btn--active' : ''}`}
-          onClick={() => setTabActiva('accesos')}
-        >
-           Accesos / Roles
-        </button>
-      </div>
-
       {mensaje && <div className="admin-toast">{mensaje}</div>}
+
+      {/* ── HUB INICIAL EN CUADRÍCULA (/admin) ── */}
+      {!tabActiva && (
+        <div className="admin-hub">
+          <div className="admin-hub__header">
+            <div>
+              <h2 className="admin-hub__title">Panel de Administración</h2>
+              <p className="admin-hub__subtitle">
+                Selecciona una sección para consultar o gestionar su información de forma independiente.
+              </p>
+            </div>
+            <span className="admin-hub__badge">
+              {systemConfig?.ciclo || 'Ciclo 2026C'} · Acceso restringido
+            </span>
+          </div>
+
+          <div className="admin-hub-grid">
+            {ADMIN_SECCIONES.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                className={`admin-hub-card admin-hub-card--${sec.acento}`}
+                onClick={() => irASeccion(sec.id)}
+              >
+                <div className="admin-hub-card__top">
+                  <div className={`admin-hub-card__icon admin-hub-card__icon--${sec.acento}`}>
+                    {sec.icono}
+                  </div>
+                  <span className="admin-hub-card__arrow" aria-hidden="true">→</span>
+                </div>
+
+                <div className="admin-hub-card__body">
+                  <h3 className="admin-hub-card__title">{sec.titulo}</h3>
+                  <p className="admin-hub-card__desc">{sec.descripcion}</p>
+                </div>
+
+                <div className="admin-hub-card__footer">
+                  <span className="admin-hub-card__metric">{sec.metrica}</span>
+                  <span className="admin-hub-card__cta">Abrir sección</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── BARRA DE NAVEGACIÓN DE SUBPÁGINA (/admin/:seccion) ── */}
+      {tabActiva && (
+        <div className="admin-subpage-bar no-print">
+          <button
+            type="button"
+            className="admin-back-btn"
+            onClick={() => irASeccion('')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+            Panel Admin
+          </button>
+
+          <span className="admin-subpage-sep">/</span>
+          <span className="admin-subpage-current">{seccionActualMeta?.titulo}</span>
+
+          <div className="admin-subpage-quick">
+            {ADMIN_SECCIONES.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                className={`admin-quick-pill ${tabActiva === sec.id ? 'admin-quick-pill--active' : ''}`}
+                onClick={() => irASeccion(sec.id)}
+              >
+                {sec.titulo}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ─────────────────────────────────────────────
          PESTAÑA 1: USUARIOS
@@ -1287,29 +1465,100 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
             <div className="admin-header-top">
               <div>
                 <h2 className="admin-title">Administración de usuarios</h2>
-                <p className="admin-subtitle">{usuarios.length} usuarios · {totalEstudiantes} estudiantes ({estudiantesConPrefs.length} con horario configurado)</p>
+                <p className="admin-subtitle">
+                  Mostrando {usuariosFiltrados.length} de {usuarios.length} usuarios · {estudiantesConPrefs.length}/{totalEstudiantes} estudiantes con horario configurado
+                </p>
               </div>
-              {estudiantesConPrefs.length > 0 && (
+              <div className="admin-header-actions">
                 <button
                   className="admin-btn-reset-global"
-                  onClick={reiniciarTodosEstudiantes}
-                  disabled={confirmandoReset}
+                  onClick={exportarUsuariosCSV}
+                  title="Descargar lista actual en CSV compatible con Excel"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="1 4 1 10 7 10" />
-                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-                  </svg>
-                  Reiniciar todos los estudiantes
+                  Exportar CSV
                 </button>
-              )}
+                {estudiantesConPrefs.length > 0 && (
+                  <button
+                    className="admin-btn-reset-global"
+                    onClick={reiniciarTodosEstudiantes}
+                    disabled={confirmandoReset}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polyline points="1 4 1 10 7 10" />
+                      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                    </svg>
+                    Reiniciar todos los estudiantes
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Resumen rápido de comunidad */}
+          <div className="admin-kpi-strip">
+            <div className="admin-kpi-mini">
+              <span>Total</span>
+              <strong>{usuarios.length}</strong>
+            </div>
+            <div className="admin-kpi-mini admin-kpi-mini--green">
+              <span>Estudiantes</span>
+              <strong>{totalEstudiantes}</strong>
+            </div>
+            <div className="admin-kpi-mini admin-kpi-mini--blue">
+              <span>Docentes</span>
+              <strong>{conteoRoles.docentes}</strong>
+            </div>
+            <div className="admin-kpi-mini admin-kpi-mini--purple">
+              <span>Soporte / Servicio</span>
+              <strong>{conteoRoles.soporte}</strong>
+            </div>
+            <div className="admin-kpi-mini admin-kpi-mini--pink">
+              <span>Admins · Inactivos</span>
+              <strong>{conteoRoles.admins} · {conteoRoles.inactivos}</strong>
+            </div>
+          </div>
+
+          {/* Barra de búsqueda y filtros de usuarios */}
+          <div className="admin-filters-bar">
+            <div className="admin-filter-group admin-filter-group--search">
+              <label>Buscar nombre o correo</label>
+              <input
+                type="text"
+                placeholder="Ej. miguel, @utj.edu.mx..."
+                value={busquedaUsuario}
+                onChange={(e) => setBusquedaUsuario(e.target.value)}
+              />
+            </div>
+            <div className="admin-filter-group">
+              <label>Rol</label>
+              <select value={filtroRolUsuario} onChange={(e) => setFiltroRolUsuario(e.target.value)}>
+                <option value="Todos">Todos</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>{ETIQUETAS_ROL[r]}</option>
+                ))}
+                <option value="superadmin">Super Admin</option>
+              </select>
+            </div>
+            <div className="admin-filter-group">
+              <label>Estado</label>
+              <select value={filtroEstadoUsuario} onChange={(e) => setFiltroEstadoUsuario(e.target.value)}>
+                <option value="Todos">Todos</option>
+                <option value="Activos">Activos</option>
+                <option value="Inactivos">Inactivos</option>
+                <option value="Sin configurar">Sin horario configurado</option>
+              </select>
             </div>
           </div>
 
           {vistaTarjetas ? (
             <div className="admin-tarjetas">
-              {usuarios.slice((paginaUsuarios-1)*ITEMS_POR_PAGINA, paginaUsuarios*ITEMS_POR_PAGINA).map(u => (
-                <TarjetaUsuario key={u.id} u={u} />
-              ))}
+              {usuariosFiltrados.length === 0 ? (
+                <div className="admin-tarjeta admin-tarjeta--empty">Sin usuarios con los filtros actuales</div>
+              ) : (
+                usuariosFiltrados.slice((paginaUsuarios-1)*ITEMS_POR_PAGINA, paginaUsuarios*ITEMS_POR_PAGINA).map(u => (
+                  <TarjetaUsuario key={u.id} u={u} />
+                ))
+              )}
             </div>
           ) : (
             <div className="admin-tabla-container">
@@ -1324,7 +1573,11 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                   <span className="admin-col admin-col--acciones">Acciones</span>
                 </div>
 
-                {usuarios.slice((paginaUsuarios-1)*ITEMS_POR_PAGINA, paginaUsuarios*ITEMS_POR_PAGINA).map(u => {
+                {usuariosFiltrados.length === 0 ? (
+                  <div className="admin-fila" style={{ justifyContent: 'center', color: 'var(--color-text-muted)', padding: 'var(--space-6)' }}>
+                    No se encontraron usuarios con los filtros aplicados.
+                  </div>
+                ) : usuariosFiltrados.slice((paginaUsuarios-1)*ITEMS_POR_PAGINA, paginaUsuarios*ITEMS_POR_PAGINA).map(u => {
                   const prefs = u.preferencias
                   const esEstudiante = u.rol === 'estudiante'
 
@@ -1476,11 +1729,11 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
               </div>
             </div>
           )}
-          {Math.ceil(usuarios.length / ITEMS_POR_PAGINA) > 1 && (
+          {Math.ceil(usuariosFiltrados.length / ITEMS_POR_PAGINA) > 1 && (
             <div className="admin-paginacion">
               <button className="admin-paginacion__btn" disabled={paginaUsuarios <= 1} onClick={() => setPaginaUsuarios(p => Math.max(1, p - 1))}>‹ Anterior</button>
-              <span className="admin-paginacion__info">{paginaUsuarios} de {Math.ceil(usuarios.length / ITEMS_POR_PAGINA)}</span>
-              <button className="admin-paginacion__btn" disabled={paginaUsuarios >= Math.ceil(usuarios.length / ITEMS_POR_PAGINA)} onClick={() => setPaginaUsuarios(p => Math.min(Math.ceil(usuarios.length / ITEMS_POR_PAGINA), p + 1))}>Siguiente ›</button>
+              <span className="admin-paginacion__info">{paginaUsuarios} de {Math.ceil(usuariosFiltrados.length / ITEMS_POR_PAGINA)}</span>
+              <button className="admin-paginacion__btn" disabled={paginaUsuarios >= Math.ceil(usuariosFiltrados.length / ITEMS_POR_PAGINA)} onClick={() => setPaginaUsuarios(p => Math.min(Math.ceil(usuariosFiltrados.length / ITEMS_POR_PAGINA), p + 1))}>Siguiente ›</button>
             </div>
           )}
         </>
@@ -1494,10 +1747,50 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
           <div className="admin-header">
             <div className="admin-header-top">
               <div>
-                <h2 className="admin-title">Gestión de Horarios CCD</h2>
-                <p className="admin-subtitle">{horariosDinamicos.length} registros de clases guardados en tiempo real</p>
+                <h2 className="admin-title">
+                  Gestión de Horarios CCD · {planAdminHorarios === 'mixta' ? 'Modalidad Mixta' : 'Plan Normal'}
+                </h2>
+                <p className="admin-subtitle">
+                  {horariosActivosAdmin.length} clases en <code>{coleccionHorarios}</code> ({horariosDinamicos.length} Plan Normal · {horariosMixto.length} Modalidad Mixta)
+                </p>
               </div>
               <div className="admin-header-actions">
+                <div className="modalidad-segmented" role="group" aria-label="Plan a gestionar">
+                  <button
+                    type="button"
+                    className={`modalidad-segmented__btn ${planAdminHorarios === 'normal' ? 'modalidad-segmented__btn--active' : ''}`}
+                    onClick={() => { setPlanAdminHorarios('normal'); setPaginaHorarios(1) }}
+                  >
+                    Plan Normal ({horariosDinamicos.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`modalidad-segmented__btn ${planAdminHorarios === 'mixta' ? 'modalidad-segmented__btn--active modalidad-segmented__btn--mixta' : ''}`}
+                    onClick={() => { setPlanAdminHorarios('mixta'); setPaginaHorarios(1) }}
+                  >
+                    Modalidad Mixta ({horariosMixto.length})
+                  </button>
+                </div>
+                {conflictosCount > 0 && setVista && (
+                  <button
+                    className="admin-btn-reset-global admin-btn-conflictos"
+                    onClick={() => setVista('conflictos')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                    title="Ver conflictos de salones, grupos o profesores"
+                  >
+                    <AlertTriangle size={14} /> {conflictosCount} conflicto{conflictosCount !== 1 ? 's' : ''}
+                  </button>
+                )}
+                <button
+                  className="admin-btn-reset-global"
+                  onClick={() => {
+                    descargarJSON(horariosActivosAdmin, `horarios-${planAdminHorarios}-utjccd-${fechaHoyArchivo()}.json`)
+                    mostrarMensaje(`Respaldo JSON descargado (${horariosActivosAdmin.length} clases)`)
+                  }}
+                  title="Descargar respaldo JSON antes de editar o importar"
+                >
+                  Respaldar JSON
+                </button>
                 <button
                   className="admin-btn-reset-global admin-btn-seed"
                   onClick={inicializarSemilla}
@@ -1915,7 +2208,9 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
                   </div>
                   {cargandoImportar && (
                     <div style={{ textAlign: 'center', padding: 'var(--space-4)', color: 'var(--color-primary)', fontWeight: 'bold' }}>
-                      ⏳ Procesando archivo y reconociendo celdas por coordenadas...
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Loader2 size={15} /> Procesando archivo y reconociendo celdas por coordenadas...
+                    </span>
                     </div>
                   )}
                 </div>
@@ -2164,116 +2459,40 @@ function AdminPanel({ usuario, horariosDinamicos = [], setVista }) {
         </div>
       )}
 
-      <div className="admin-footer">
-        <p>Los cambios en horarios y usuarios se guardan en tiempo real.</p>
-      </div>
-
       {/* ─────────────────────────────────────────────
-         PESTAÑA NUEVA: ACCESOS (WHITELIST)
+         PESTAÑA 3: ACCESOS Y CONTROL DE ROLES EN CUADRÍCULA
          ───────────────────────────────────────────── */}
       {tabActiva === 'accesos' && (
-        <div className="admin-header">
-          <div className="admin-header-top">
-            <div>
-              <h2 className="admin-title">Correos Autorizados (Lista Blanca)</h2>
-              <p className="admin-subtitle">
-                Agrega manualmente los correos de los docentes y administrativos. 
-                Si no están aquí, se les considerará alumnos al entrar por primera vez.
-              </p>
-              <div className="admin-whitelist-dynamic-info" style={{
-                background: 'rgba(21, 101, 192, 0.1)',
-                borderLeft: '4px solid #1565c0',
-                padding: '1rem',
-                borderRadius: '4px',
-                marginTop: '1rem',
-                color: 'var(--color-text)',
-                fontSize: '0.9rem',
-                lineHeight: '1.4'
-              }}>
-                <strong>Acceso Inteligente Activo:</strong> Los docentes que figuran en el horario escolar tienen acceso <strong>automático</strong>. El sistema predice sus correos institucionales e inicializa sus preferencias sin requerir registro manual en esta lista.
-              </div>
-            </div>
-          </div>
-
-          <div className="admin-whitelist-form" style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', alignItems: 'center' }}>
-            <input 
-              type="email" 
-              placeholder="correo@institucion.edu.mx" 
-              value={nuevoCorreoAuth}
-              onChange={(e) => setNuevoCorreoAuth(e.target.value)}
-              className="admin-select"
-              style={{ flex: 1, height: '42px', padding: '0 1rem' }}
-            />
-            <select 
-              value={nuevoRolAuth} 
-              onChange={(e) => setNuevoRolAuth(e.target.value)}
-              className="admin-select"
-              style={{ height: '42px', padding: '0 1rem' }}
-            >
-              <option value="docente">Docente</option>
-              <option value="administrativo">Administrativo</option>
-              <option value="admin">Administrador</option>
-            </select>
-            <button 
-              className="admin-btn-crear"
-              style={{ fontSize: '0.9rem', padding: '0 1.5rem', whiteSpace: 'nowrap', height: '42px', margin: 0 }}
-              onClick={async () => {
-                if (!nuevoCorreoAuth) return;
-                try {
-                  await autorizarCorreo(nuevoCorreoAuth.toLowerCase().trim(), nuevoRolAuth);
-                  setNuevoCorreoAuth('');
-                  alert('Correo autorizado exitosamente');
-                } catch(err) {
-                  alert('Error al autorizar correo');
-                }
-              }}
-            >
-              Autorizar Correo
-            </button>
-          </div>
-
-          <div className="admin-tabla-container" style={{ marginTop: '1.5rem' }}>
-            <div className="admin-tabla">
-              <div className="admin-tabla-header" style={{ gridTemplateColumns: 'minmax(200px, 1fr) 150px 100px' }}>
-                <span className="admin-col">Correo Electrónico</span>
-                <span className="admin-col">Rol Asignado</span>
-                <span className="admin-col">Acciones</span>
-              </div>
-              {correosAutorizados.length === 0 ? (
-                <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-                  No hay correos en la lista blanca.
-                </div>
-              ) : (
-                correosAutorizados.map(auth => (
-                  <div key={auth.email} className="admin-fila" style={{ gridTemplateColumns: 'minmax(200px, 1fr) 150px 100px' }}>
-                    <div className="admin-col">
-                      <span className="admin-email">{auth.email}</span>
-                    </div>
-                    <div className="admin-col">
-                      <span className="admin-rol-badge" style={{ backgroundColor: COLORES_ROL[auth.rol] || COLORES_ROL.estudiante }}>
-                        {ETIQUETAS_ROL[auth.rol] || auth.rol}
-                      </span>
-                    </div>
-                    <div className="admin-col admin-acciones">
-                      <button 
-                        className="admin-btn admin-btn--eliminar" 
-                        title="Eliminar Acceso"
-                        onClick={async () => {
-                          if(window.confirm('¿Eliminar este correo de la lista blanca?')) {
-                            await eliminarCorreoAutorizado(auth.email)
-                          }
-                        }}
-                      >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
+        <AdminAccesosTab
+          rolSubruta={rolSubruta}
+          onNavigateRol={(rolId) => navigate(rolId ? `/admin/accesos/${rolId}` : '/admin/accesos')}
+          usuarioActual={usuario}
+          usuarios={usuarios}
+          correosAutorizados={correosAutorizados}
+          onAutorizarCorreo={autorizarCorreo}
+          onEliminarCorreoAutorizado={eliminarCorreoAutorizado}
+          onCambiarRolUsuario={cambiarRol}
+          onToggleActivoUsuario={toggleActivo}
+          mostrarMensaje={mostrarMensaje}
+        />
       )}
+
+      {/* ─────────────────────────────────────────────
+         PESTAÑA 4: CONFIGURACIÓN DEL SISTEMA Y RESPALDOS
+         ───────────────────────────────────────────── */}
+      {tabActiva === 'config' && (
+        <AdminConfigTab
+          usuario={usuario}
+          systemConfig={systemConfig}
+          usuarios={usuarios}
+          horariosDinamicos={horariosDinamicos}
+          mostrarMensaje={mostrarMensaje}
+        />
+      )}
+
+      <div className="admin-footer">
+        <p>Los cambios en horarios, roles y usuarios se guardan en tiempo real.</p>
+      </div>
 
     </div>
   )
