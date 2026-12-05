@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   PieChart,
   Pie,
@@ -12,7 +13,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
-import { Download, Database, AlertTriangle, Monitor, Projector, DoorOpen } from 'lucide-react';
+import { CalendarDays, Download, Database, AlertTriangle, Monitor, Projector, DoorOpen } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 import { useSoporte } from '../SoporteContext';
 import { toast } from '../components/Toast';
@@ -20,6 +21,7 @@ import { toast } from '../components/Toast';
 const COLORS = ['#ab79d6', '#d367c1', '#00bbcb', '#62cb5c', '#dedf40', '#fb7185'];
 
 export default function SoporteDashboard() {
+  const navigate = useNavigate();
   const {
     usuario,
     esAdminSoporte,
@@ -27,12 +29,21 @@ export default function SoporteDashboard() {
     tickets,
     labs,
     mantenimiento,
+    eventos,
     prestamosActivos,
     ocupacion,
     cargarDatosIniciales,
     seeding,
     cargando,
   } = useSoporte();
+
+  const eventosMesCount = useMemo(() => {
+    const now = new Date();
+    const pref = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return (eventos || []).filter(
+      (ev) => (ev.fecha || '').startsWith(pref) && ev.estado !== 'Cancelado'
+    ).length;
+  }, [eventos]);
 
   const firstName = (usuario?.nombre || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
 
@@ -138,6 +149,14 @@ export default function SoporteDashboard() {
         </div>
 
         <div className="action-buttons" data-html2canvas-ignore="true">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => navigate('/soporte/eventos')}
+          >
+            <CalendarDays size={16} style={{ color: 'var(--mc-primary)' }} />
+            Eventos del mes ({eventosMesCount})
+          </button>
           {esAdminSoporte && sinDatos && (
             <button
               type="button"

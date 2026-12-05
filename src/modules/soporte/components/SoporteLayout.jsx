@@ -2,21 +2,29 @@ import { useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
+  CalendarDays,
   CheckSquare,
   MessageSquare,
   Wrench,
   AlertTriangle,
   Monitor,
   Bell,
+  BellRing,
   Database,
   WifiOff,
 } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
+import {
+  enviarNotificacion,
+  getEstadoPermisoNotificacion,
+  solicitarPermiso,
+} from '../../../utils/notifications';
 import Toast from './Toast';
 import '../styles/soporte.css';
 
 const NAV_ITEMS = [
   { to: '/soporte', end: true, label: 'Dashboard KPIs', icon: LayoutDashboard },
+  { to: '/soporte/eventos', label: 'Eventos del mes', icon: CalendarDays },
   { to: '/soporte/asignaciones', label: 'Asignaciones', icon: CheckSquare },
   { to: '/soporte/fallas', label: 'Fallas (Tickets)', icon: AlertTriangle },
   { to: '/soporte/laboratorios', label: 'Laboratorios', icon: Monitor },
@@ -26,6 +34,7 @@ const NAV_ITEMS = [
 
 const PAGE_TITLES = {
   '/soporte': 'Dashboard / KPIs de Soporte',
+  '/soporte/eventos': 'Eventos del Mes',
   '/soporte/asignaciones': 'Asignaciones de Tareas',
   '/soporte/fallas': 'Pizarra de Fallas (Tickets)',
   '/soporte/laboratorios': 'Laboratorios y Mapa de PCs',
@@ -41,6 +50,7 @@ export default function SoporteLayout() {
     tasks,
     tickets,
     labs,
+    eventos,
     modoLocal,
     cargarDatosIniciales,
     seeding,
@@ -49,11 +59,13 @@ export default function SoporteLayout() {
 
   const [notifications, setNotifications] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [permisoNotif, setPermisoNotif] = useState(() => getEstadoPermisoNotificacion());
   const dropdownRef = useRef(null);
 
   useEffect(() => {
     const handleNewNotif = (e) => {
-      setNotifications((prev) => [{ id: Date.now(), text: e.detail.text, read: false }, ...prev.slice(0, 19)]);
+      const hora = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      setNotifications((prev) => [{ id: Date.now(), text: e.detail.text, hora, read: false }, ...prev.slice(0, 19)]);
     };
     window.addEventListener('soporte-notification', handleNewNotif);
     return () => window.removeEventListener('soporte-notification', handleNewNotif);
@@ -72,13 +84,43 @@ export default function SoporteLayout() {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const openTicketsCount = tickets.filter((t) => t.status !== 'DONE').length;
   const pendingTasksCount = tasks.filter((t) => t.estatus !== 'Concluido').length;
+
+  const now = new Date();
+  const mesActualPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const eventosMesCount = (eventos || []).filter(
+    (ev) => (ev.fecha || '').startsWith(mesActualPrefix) && ev.estado !== 'Cancelado' && ev.estado !== 'Realizado'
+  ).length;
+
   const todoVacio = !cargando && tasks.length === 0 && tickets.length === 0 && labs.length === 0;
 
   const handleBellClick = () => {
     setShowDropdown((prev) => !prev);
+    setPermisoNotif(getEstadoPermisoNotificacion());
     if (!showDropdown && unreadCount > 0) {
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     }
+  };
+
+  const handleActivarNotif = async () => {
+    const granted = await solicitarPermiso();
+    setPermisoNotif(getEstadoPermisoNotificacion());
+    if (granted) {
+      enviarNotificacion(
+        'Notificaciones activadas',
+        'Recibirás alertas en PC y móvil PWA de préstamos, tickets y eventos.',
+        'utjccd-test',
+        { type: 'success' }
+      );
+    }
+  };
+
+  const handleProbarNotif = () => {
+    enviarNotificacion(
+      'Sistema Integral UTJ-CCD',
+      'Las notificaciones en PC y móvil están funcionando correctamente.',
+      'utjccd-test',
+      { type: 'info', url: '/soporte' }
+    );
   };
 
   const pageTitle = PAGE_TITLES[location.pathname] || 'Panel de Soporte Técnico';
@@ -105,7 +147,9 @@ export default function SoporteLayout() {
                   ? openTicketsCount
                   : item.to === '/soporte/asignaciones'
                     ? pendingTasksCount
-                    : 0;
+                    : item.to === '/soporte/eventos'
+                      ? eventosMesCount
+                      : 0;
               return (
                 <NavLink
                   key={item.to}
@@ -161,20 +205,55 @@ export default function SoporteLayout() {
                   onClick={handleBellClick}
                   title="Notificaciones de soporte"
                 >
-                  <Bell size={18} />
+                  {permisoNotif === 'granted' ? <BellRing size={18} /> : <Bell size={18} />}
                   {unreadCount > 0 && <span className="soporte-notif-dot" />}
                 </button>
 
                 {showDropdown && (
                   <div className="soporte-notif-dropdown">
-                    <h4>Notificaciones</h4>
+                    <div className="soporte-notif-head">
+                      <h4>Notificaciones</h4>
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          className="soporte-notif-clear"
+                          onClick={() => setNotifications([])}
+                        >
+                          Limpiar
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="soporte-notif-perm">
+                      <span>
+                        Alertas PC / Móvil:{' '}
+                        <strong>
+                          {permisoNotif === 'granted'
+                            ? 'Activas'
+                            : permisoNotif === 'denied'
+                              ? 'Bloqueadas'
+                              : 'Sin activar'}
+                        </strong>
+                      </span>
+                      {permisoNotif === 'granted' ? (
+                        <button type="button" className="soporte-notif-action" onClick={handleProbarNotif}>
+                          Probar
+                        </button>
+                      ) : permisoNotif !== 'denied' ? (
+                        <button type="button" className="soporte-notif-action" onClick={handleActivarNotif}>
+                          Activar
+                        </button>
+                      ) : null}
+                    </div>
+
                     {notifications.length === 0 ? (
                       <p className="soporte-notif-empty">No hay notificaciones recientes.</p>
                     ) : (
                       <ul className="soporte-notif-list">
                         {notifications.map((n) => (
                           <li key={n.id} className={n.read ? '' : 'unread'}>
-                            {n.text}
+                            <span>{n.text}</span>
+                            {n.hora && <small>{n.hora}</small>}
                           </li>
                         ))}
                       </ul>

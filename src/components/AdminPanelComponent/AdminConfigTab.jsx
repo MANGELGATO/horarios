@@ -5,8 +5,6 @@ import { DEFAULT_SYSTEM_CONFIG, saveSystemConfig } from '../../services/configSe
 import { seedColeccionesSoporteVacias } from '../../modules/soporte/services/soporteFirestore';
 import { descargarJSON, descargarCSV, fechaHoyArchivo } from './exportUtils';
 
-const CATEGORIAS_SOPORTE = ['Hardware', 'Software', 'Redes', 'General', 'Mantenimiento'];
-
 const COLECCIONES_SALUD = [
   { key: 'usuarios', label: 'Usuarios' },
   { key: 'horarios', label: 'Horarios (Normal)' },
@@ -15,6 +13,7 @@ const COLECCIONES_SALUD = [
   { key: 'bitacora_lab', label: 'Bitácora Lab' },
   { key: 'soporte_tareas', label: 'Soporte · Tareas' },
   { key: 'soporte_tickets', label: 'Soporte · Tickets' },
+  { key: 'soporte_eventos', label: 'Soporte · Eventos' },
   { key: 'soporte_laboratorios', label: 'Soporte · Labs PC' },
   { key: 'soporte_mantenimiento', label: 'Soporte · Mant.' },
   { key: 'soporte_quejas', label: 'Soporte · Quejas' },
@@ -92,7 +91,7 @@ export default function AdminConfigTab({
           avisoTexto: draft.avisoTexto.trim(),
           avisoTipo: draft.avisoTipo || 'info',
           equipoSoporte: draft.equipoSoporte,
-          soporteAutoAsignacion: draft.soporteAutoAsignacion,
+          soporteAutoAsignacion: { modo: 'equitativo', habilidad: 'General' },
         },
         usuario?.email || ''
       );
@@ -298,11 +297,11 @@ export default function AdminConfigTab({
           </div>
         </section>
 
-        {/* Card 3: Equipo de Soporte y Auto-asignación */}
+        {/* Card 3: Equipo de Soporte y Auto-asignación (Habilidad General) */}
         <section className="admin-config-card admin-config-card--wide">
           <h3 className="admin-config-card__title">Equipo de Soporte y Auto-asignación de Tickets</h3>
           <p className="admin-config-card__desc">
-            Define los integrantes del área de soporte técnico y quién atiende automáticamente cada categoría en el tablero Kanban.
+            Todos los integrantes cuentan con habilidad <strong>General</strong> (Hardware, Software, Redes y Mantenimiento). La auto-asignación distribuye los tickets equitativamente al integrante con menor carga activa.
           </p>
 
           <div className="admin-team-add">
@@ -328,6 +327,7 @@ export default function AdminConfigTab({
             {draft.equipoSoporte.map((nombre) => (
               <span key={nombre} className="admin-team-chip">
                 {nombre}
+                <span className="admin-team-chip__skill">General</span>
                 <button
                   type="button"
                   onClick={() => eliminarTecnico(nombre)}
@@ -340,32 +340,8 @@ export default function AdminConfigTab({
             ))}
           </div>
 
-          <div className="admin-autoassign-grid">
-            {CATEGORIAS_SOPORTE.map((cat) => (
-              <div key={cat} className="admin-config-field">
-                <label>{cat}</label>
-                <select
-                  className="admin-select"
-                  value={draft.soporteAutoAsignacion?.[cat] || ''}
-                  onChange={(e) =>
-                    updateDraft((prev) => ({
-                      ...prev,
-                      soporteAutoAsignacion: {
-                        ...prev.soporteAutoAsignacion,
-                        [cat]: e.target.value,
-                      },
-                    }))
-                  }
-                >
-                  <option value="">-- Sin asignar --</option>
-                  {draft.equipoSoporte.map((nombre) => (
-                    <option key={nombre} value={nombre}>
-                      {nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
+          <div className="admin-general-mode-box">
+            <strong>Modo de auto-asignación activo:</strong> Equitativo · Habilidad General ({draft.equipoSoporte.length} integrante{draft.equipoSoporte.length !== 1 ? 's' : ''})
           </div>
 
           <div className="admin-config-save-row">

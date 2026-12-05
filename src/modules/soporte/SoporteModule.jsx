@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { SoporteProvider } from './SoporteContext';
 import SoporteLayout from './components/SoporteLayout';
 import SoporteDashboard from './pages/SoporteDashboard';
+import Eventos from './pages/Eventos';
 import Asignaciones from './pages/Asignaciones';
 import Tickets from './pages/Tickets';
 import Laboratorios from './pages/Laboratorios';
@@ -20,6 +21,7 @@ export default function SoporteModule({ usuario, horariosDinamicos, simulacion, 
       <Routes>
         <Route element={<SoporteLayout />}>
           <Route index element={<SoporteDashboard />} />
+          <Route path="eventos" element={<Eventos />} />
           <Route path="asignaciones" element={<Asignaciones />} />
           <Route path="fallas" element={<Tickets />} />
           <Route path="laboratorios" element={<Laboratorios />} />

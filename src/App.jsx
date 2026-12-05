@@ -32,6 +32,7 @@ import SolicitudEquipoModal from './components/SolicitudEquipoModalComponent/Sol
 import MisClases from './components/MisClasesComponent/MisClases'
 import MisPrestamos from './components/MisPrestamosComponent/MisPrestamos'
 import PrestamoModal from './components/PrestamoModalComponent/PrestamoModal'
+import NotificationCenter from './components/NotificationCenterComponent/NotificationCenter'
 import './App.css'
 
 const SoporteModule = lazy(() => import('./modules/soporte/SoporteModule'))
@@ -755,6 +756,8 @@ function App() {
         </Routes>
 
       </main>
+
+      <NotificationCenter />
 
       {mostrarSolicitud && (
         <SolicitudEquipoModal

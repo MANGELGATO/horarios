@@ -18,6 +18,7 @@ import {
   initialLaboratorios,
   initialMantenimiento,
   initialQuejas,
+  initialEventos,
   SOPORTE_TEAM,
   SOPORTE_CATEGORY_ASSIGNEES,
 } from './data/seedData';
@@ -58,6 +59,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
   const [labs, setLabs] = useState([]);
   const [mantenimiento, setMantenimiento] = useState([]);
   const [quejas, setQuejas] = useState([]);
+  const [eventos, setEventos] = useState([]);
   const [prestamosActivos, setPrestamosActivos] = useState(0);
   const [bitacoraTotal, setBitacoraTotal] = useState(0);
 
@@ -124,6 +126,19 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
           markLoaded();
         },
         handleFallback('quejas', setQuejas, initialQuejas)
+      ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.eventos,
+        (items) => {
+          setEventos(
+            [...items].sort((a, b) =>
+              (a.fecha || '').localeCompare(b.fecha || '') ||
+              (a.horaInicio || '').localeCompare(b.horaInicio || '')
+            )
+          );
+          markLoaded();
+        },
+        handleFallback('eventos', setEventos, initialEventos)
       ),
     ];
 
@@ -369,6 +384,66 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
     [quejas, modoLocal]
   );
 
+  // ── CRUD Eventos del Mes ──
+  const crearEvento = useCallback(
+    async (nuevoEvento) => {
+      const payload = {
+        ...nuevoEvento,
+        creadoPor: usuario?.nombre || usuario?.email || 'Soporte',
+        createdAtMs: Date.now(),
+      };
+      if (modoLocal) {
+        const next = [...eventos, { id: `local-evento-${Date.now()}`, ...payload }].sort((a, b) =>
+          (a.fecha || '').localeCompare(b.fecha || '') ||
+          (a.horaInicio || '').localeCompare(b.horaInicio || '')
+        );
+        setEventos(next);
+        writeLocalFallback('eventos', next);
+      } else {
+        await addSoporteDoc(SOPORTE_COLLECTIONS.eventos, payload);
+      }
+      window.dispatchEvent(
+        new CustomEvent('soporte-notification', {
+          detail: {
+            text: `Nuevo evento (${payload.fecha}): ${payload.titulo}${payload.ubicacion ? ` · ${payload.ubicacion}` : ''}`,
+          },
+        })
+      );
+    },
+    [eventos, modoLocal, usuario]
+  );
+
+  const actualizarEvento = useCallback(
+    async (id, cambios) => {
+      if (modoLocal) {
+        const next = eventos
+          .map((ev) => (ev.id === id ? { ...ev, ...cambios } : ev))
+          .sort((a, b) =>
+            (a.fecha || '').localeCompare(b.fecha || '') ||
+            (a.horaInicio || '').localeCompare(b.horaInicio || '')
+          );
+        setEventos(next);
+        writeLocalFallback('eventos', next);
+      } else {
+        await updateSoporteDoc(SOPORTE_COLLECTIONS.eventos, id, cambios);
+      }
+    },
+    [eventos, modoLocal]
+  );
+
+  const eliminarEvento = useCallback(
+    async (id) => {
+      if (modoLocal) {
+        const next = eventos.filter((ev) => ev.id !== id);
+        setEventos(next);
+        writeLocalFallback('eventos', next);
+      } else {
+        await deleteSoporteDoc(SOPORTE_COLLECTIONS.eventos, id);
+      }
+    },
+    [eventos, modoLocal]
+  );
+
   const cargarDatosIniciales = useCallback(async () => {
     if (seeding) return;
     setSeeding(true);
@@ -444,6 +519,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       labs,
       mantenimiento,
       quejas,
+      eventos,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -462,6 +538,9 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       eliminarMantenimiento,
       crearQueja,
       actualizarQueja,
+      crearEvento,
+      actualizarEvento,
+      eliminarEvento,
       cargarDatosIniciales,
     }),
     [
@@ -479,6 +558,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       labs,
       mantenimiento,
       quejas,
+      eventos,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -497,6 +577,9 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       eliminarMantenimiento,
       crearQueja,
       actualizarQueja,
+      crearEvento,
+      actualizarEvento,
+      eliminarEvento,
       cargarDatosIniciales,
     ]
   );

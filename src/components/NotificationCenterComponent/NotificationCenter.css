@@ -1,0 +1,194 @@
+/* ═══════════════════════════════════════════════════════
+   NOTIFICATION CENTER (PC + MÓVIL PWA) — ModernCSS.dev
+═══════════════════════════════════════════════════════ */
+.mc-notif-stack {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.7rem;
+  width: min(385px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.mc-notif {
+  position: relative;
+  overflow: hidden;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 0.95rem 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--mc-primary);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: mcNotifSlideInDesktop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark-mode .mc-notif {
+  background: rgba(34, 33, 40, 0.94);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.mc-notif--clickable {
+  cursor: pointer;
+}
+
+.mc-notif--clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+}
+
+.mc-notif--success { border-left-color: var(--mc-green); }
+.mc-notif--error   { border-left-color: var(--mc-danger); }
+.mc-notif--warning { border-left-color: var(--mc-yellow); }
+.mc-notif--info    { border-left-color: var(--mc-blue); }
+
+.mc-notif__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.mc-notif__icon--success { background: rgba(98, 203, 92, 0.16); color: #24823f; }
+.mc-notif__icon--error   { background: rgba(225, 29, 72, 0.15); color: var(--mc-danger); }
+.mc-notif__icon--warning { background: rgba(222, 223, 64, 0.18); color: #a16207; }
+.mc-notif__icon--info    { background: rgba(0, 187, 203, 0.16); color: #008391; }
+
+.dark-mode .mc-notif__icon--success { color: var(--mc-green); }
+.dark-mode .mc-notif__icon--warning { color: var(--mc-yellow); }
+.dark-mode .mc-notif__icon--info    { color: var(--mc-blue); }
+
+.mc-notif__content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.mc-notif__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mc-notif__title {
+  font-family: var(--brand-font-alt);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.mc-notif__time {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-notif__body {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.mc-notif__close {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mc-notif__close:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mc-notif__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--mc-primary);
+  transform-origin: left;
+  animation: mcNotifCountdown var(--notif-duration, 4500ms) linear forwards;
+}
+
+.mc-notif__bar--success { background: var(--mc-green); }
+.mc-notif__bar--error   { background: var(--mc-danger); }
+.mc-notif__bar--warning { background: var(--mc-yellow); }
+.mc-notif__bar--info    { background: var(--mc-blue); }
+
+@keyframes mcNotifSlideInDesktop {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes mcNotifSlideInMobile {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mcNotifCountdown {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+
+/* ── Móvil / PWA: banner flotante superior tipo notificación nativa ── */
+@media (max-width: 640px) {
+  .mc-notif-stack {
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+    bottom: auto;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    flex-direction: column;
+  }
+
+  .mc-notif {
+    padding: 0.85rem 0.9rem 0.95rem;
+    border-radius: 14px;
+    animation: mcNotifSlideInMobile 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mc-notif__close {
+    width: 32px;
+    height: 32px;
+  }
+}

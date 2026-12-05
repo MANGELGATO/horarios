@@ -26,6 +26,7 @@ export const SOPORTE_COLLECTIONS = {
   laboratorios: 'soporte_laboratorios',
   mantenimiento: 'soporte_mantenimiento',
   quejas: 'soporte_quejas',
+  eventos: 'soporte_eventos',
 };
 
 const LOCAL_FALLBACK_PREFIX = 'utj_soporte_fallback_';

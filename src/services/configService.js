@@ -9,7 +9,7 @@ export const DEFAULT_SYSTEM_CONFIG = {
   avisoTexto: '',
   avisoTipo: 'info', // 'info' | 'warning' | 'success'
   equipoSoporte: [...SOPORTE_TEAM],
-  soporteAutoAsignacion: { ...SOPORTE_CATEGORY_ASSIGNEES },
+  soporteAutoAsignacion: { modo: 'equitativo', habilidad: 'General' },
 };
 
 const CONFIG_DOC_REF = () => doc(db, 'config', 'sistema');

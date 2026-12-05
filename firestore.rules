@@ -119,5 +119,9 @@ service cloud.firestore {
       allow read, create, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
       allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
+
+    match /soporte_eventos/{doc} {
+      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+    }
   }
 }

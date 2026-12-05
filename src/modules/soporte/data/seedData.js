@@ -1,9 +1,8 @@
+export const SOPORTE_GENERAL_SKILL = 'General';
+
 export const SOPORTE_CATEGORY_ASSIGNEES = {
-  Hardware: 'Max Murillo',
-  Software: 'Miguel Garcia',
-  Redes: 'Carlos Dominguez',
-  General: 'Ulises',
-  Mantenimiento: 'Mario Navarro',
+  modo: 'equitativo',
+  habilidad: SOPORTE_GENERAL_SKILL,
 };
 
 export const SOPORTE_TEAM = [
@@ -13,6 +12,39 @@ export const SOPORTE_TEAM = [
   'Ulises',
   'Mario Navarro',
 ];
+
+/**
+ * Todos los integrantes tienen habilidad General (multidisciplinaria).
+ * Asigna equitativamente al integrante con menor carga de tickets activos.
+ */
+export function obtenerSiguienteTecnicoEquitativo(equipo = SOPORTE_TEAM, tickets = [], cargaExtra = {}) {
+  const lista = Array.isArray(equipo) && equipo.length > 0 ? equipo : SOPORTE_TEAM;
+  const conteo = {};
+  lista.forEach((nombre) => {
+    conteo[nombre] = Number(cargaExtra[nombre] || 0);
+  });
+
+  (tickets || []).forEach((t) => {
+    if (t.status !== 'DONE' && t.assignee && Object.prototype.hasOwnProperty.call(conteo, t.assignee)) {
+      conteo[t.assignee] += 1;
+    }
+  });
+
+  let elegido = lista[0];
+  let menorCarga = conteo[elegido] ?? 0;
+
+  for (let i = 1; i < lista.length; i++) {
+    const nombre = lista[i];
+    if (conteo[nombre] < menorCarga) {
+      menorCarga = conteo[nombre];
+      elegido = nombre;
+    }
+  }
+
+  return elegido;
+}
+
+export const initialEventos = [];
 
 export const initialTasks = [
   {

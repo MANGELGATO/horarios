@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Plus, X, Zap, MoveRight, Clock, QrCode, Monitor, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
 import { getEstadoSalonEnHorarios } from '../utils/horariosSync';
+import { obtenerSiguienteTecnicoEquitativo } from '../data/seedData';
 import QrPcScanner from '../components/QrPcScanner';
 import { toast } from '../components/Toast';
 
@@ -23,7 +24,6 @@ export default function Tickets() {
     simulacion,
     salonesHorarios,
     equipoSoporte,
-    autoAsignacion,
     crearTicket,
     actualizarTicket,
     eliminarTicket,
@@ -157,24 +157,26 @@ export default function Tickets() {
       return;
     }
     try {
+      const cargaLote = {};
+      const asignaciones = sinAsignar.map((t) => {
+        const elegido = obtenerSiguienteTecnicoEquitativo(equipoSoporte, tickets, cargaLote);
+        cargaLote[elegido] = (cargaLote[elegido] || 0) + 1;
+        return { ticket: t, assignee: elegido };
+      });
       await Promise.all(
-        sinAsignar.map((t) =>
-          actualizarTicket(t.id, {
-            assignee: autoAsignacion[t.category] || equipoSoporte[0] || 'Ulises',
-          })
-        )
+        asignaciones.map(({ ticket, assignee }) => actualizarTicket(ticket.id, { assignee }))
       );
-      toast(`${sinAsignar.length} ticket(s) asignados automáticamente`, 'success');
+      toast(`${sinAsignar.length} ticket(s) repartidos equitativamente (habilidad General)`, 'success');
     } catch {
       toast('Error en asignación automática', 'error');
     }
   };
 
   const handleAutoAssignSingle = async (ticket) => {
-    const suggested = autoAsignacion[ticket.category] || equipoSoporte[0] || 'Ulises';
+    const suggested = obtenerSiguienteTecnicoEquitativo(equipoSoporte, tickets);
     try {
       await actualizarTicket(ticket.id, { assignee: suggested });
-      toast(`Asignado automáticamente a ${suggested}`, 'success');
+      toast(`Asignado equitativamente a ${suggested} (menor carga)`, 'success');
     } catch {
       toast('Error al asignar ticket', 'error');
     }
@@ -382,7 +384,7 @@ export default function Tickets() {
             type="button"
             className="btn btn-outline"
             onClick={autoAssignAll}
-            title="Asigna automáticamente responsables a tickets sin asignar según categoría"
+            title="Reparte tickets equitativamente entre todo el equipo (habilidad General)"
           >
             <Zap size={16} style={{ color: '#F59E0B' }} />
             Asignación Automática
