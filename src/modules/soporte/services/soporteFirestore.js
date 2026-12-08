@@ -28,6 +28,8 @@ export const SOPORTE_COLLECTIONS = {
   quejas: 'soporte_quejas',
   eventos: 'soporte_eventos',
   bitacoras: 'soporte_bitacoras',
+  recurrentes: 'soporte_recurrentes',
+  recurrentesChecks: 'soporte_recurrentes_checks',
 };
 
 const LOCAL_FALLBACK_PREFIX = 'utj_soporte_fallback_';

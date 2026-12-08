@@ -3,7 +3,7 @@ import { registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 
-const ACTIVE_RUNTIME_CACHES = new Set(['firestore-cache-v3'])
+const ACTIVE_RUNTIME_CACHES = new Set(['firestore-cache-v4'])
 
 // Limpia automáticamente cachés obsoletas de versiones anteriores de Workbox
 cleanupOutdatedCaches()
@@ -34,7 +34,7 @@ self.addEventListener('activate', (event) => {
 registerRoute(
   /^https:\/\/firestore\.googleapis\.com\/.*/i,
   new NetworkFirst({
-    cacheName: 'firestore-cache-v3',
+    cacheName: 'firestore-cache-v4',
     plugins: [
       new ExpirationPlugin({ maxEntries: 50, maxAgeSeconds: 86400 }),
     ],

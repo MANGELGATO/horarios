@@ -129,5 +129,13 @@ service cloud.firestore {
     match /soporte_bitacoras/{doc} {
       allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
     }
+
+    match /soporte_recurrentes/{doc} {
+      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+    }
+
+    match /soporte_recurrentes_checks/{doc} {
+      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+    }
   }
 }

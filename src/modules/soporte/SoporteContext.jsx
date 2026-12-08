@@ -19,6 +19,7 @@ import {
   initialMantenimiento,
   initialQuejas,
   initialEventos,
+  initialRecurrentes,
   SOPORTE_TEAM,
   SOPORTE_CATEGORY_ASSIGNEES,
 } from './data/seedData';
@@ -61,6 +62,8 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
   const [quejas, setQuejas] = useState([]);
   const [eventos, setEventos] = useState([]);
   const [bitacoras, setBitacoras] = useState([]);
+  const [recurrentes, setRecurrentes] = useState([]);
+  const [recurrentesChecks, setRecurrentesChecks] = useState([]);
   const [prestamosActivos, setPrestamosActivos] = useState(0);
   const [bitacoraTotal, setBitacoraTotal] = useState(0);
 
@@ -153,6 +156,27 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
           markLoaded();
         },
         handleFallback('bitacoras', setBitacoras, [])
+      ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.recurrentes,
+        (items) => {
+          setRecurrentes(
+            [...items].sort((a, b) =>
+              (Number(a.orden) || 999) - (Number(b.orden) || 999) ||
+              (a.horaSugerida || '').localeCompare(b.horaSugerida || '')
+            )
+          );
+          markLoaded();
+        },
+        handleFallback('recurrentes', setRecurrentes, initialRecurrentes)
+      ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.recurrentesChecks,
+        (items) => {
+          setRecurrentesChecks(items);
+          markLoaded();
+        },
+        handleFallback('recurrentesChecks', setRecurrentesChecks, [])
       ),
     ];
 
@@ -649,6 +673,123 @@ function ticketStatusToTask(status = 'TODO') {
     [bitacoras, modoLocal]
   );
 
+  // ── CRUD Tareas Recurrentes (Rutinas diarias + check con foto de evidencia) ──
+  const crearRecurrente = useCallback(
+    async (rutina) => {
+      const nextOrden = recurrentes.reduce((m, r) => Math.max(m, Number(r.orden) || 0), 0) + 1;
+      const payload = {
+        titulo: rutina.titulo,
+        descripcion: rutina.descripcion || '',
+        turno: rutina.turno || 'Apertura (Mañana)',
+        horaSugerida: rutina.horaSugerida || '08:00',
+        categoria: rutina.categoria || 'General',
+        requiereFoto: Boolean(rutina.requiereFoto),
+        diasSemana: Array.isArray(rutina.diasSemana) && rutina.diasSemana.length > 0 ? rutina.diasSemana : [1, 2, 3, 4, 5],
+        activa: rutina.activa !== false,
+        orden: rutina.orden || nextOrden,
+        creadoPor: usuario?.nombre || usuario?.email || 'Soporte',
+        createdAtMs: Date.now(),
+      };
+      if (modoLocal) {
+        const next = [...recurrentes, { id: `local-rec-${Date.now()}`, ...payload }];
+        setRecurrentes(next);
+        writeLocalFallback('recurrentes', next);
+      } else {
+        await addSoporteDoc(SOPORTE_COLLECTIONS.recurrentes, payload);
+      }
+    },
+    [recurrentes, modoLocal, usuario]
+  );
+
+  const actualizarRecurrente = useCallback(
+    async (id, cambios) => {
+      if (modoLocal) {
+        const next = recurrentes.map((r) => (r.id === id ? { ...r, ...cambios } : r));
+        setRecurrentes(next);
+        writeLocalFallback('recurrentes', next);
+      } else {
+        await updateSoporteDoc(SOPORTE_COLLECTIONS.recurrentes, id, cambios);
+      }
+    },
+    [recurrentes, modoLocal]
+  );
+
+  const eliminarRecurrente = useCallback(
+    async (id) => {
+      if (modoLocal) {
+        const next = recurrentes.filter((r) => r.id !== id);
+        setRecurrentes(next);
+        writeLocalFallback('recurrentes', next);
+      } else {
+        await deleteSoporteDoc(SOPORTE_COLLECTIONS.recurrentes, id);
+      }
+    },
+    [recurrentes, modoLocal]
+  );
+
+  const guardarCheckRecurrente = useCallback(
+    async ({ fecha, tareaId, tareaTitulo, turno, completada, nota, fotoEvidencia, fotoNombre }) => {
+      const docId = `${fecha}__${tareaId}`;
+      const ahora = new Date();
+      const horaCheck = ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+      const prev = recurrentesChecks.find((c) => c.id === docId) || {};
+
+      const payload = {
+        ...prev,
+        id: docId,
+        fecha,
+        tareaId,
+        tareaTitulo: tareaTitulo ?? prev.tareaTitulo ?? '',
+        turno: turno ?? prev.turno ?? 'Todo el día',
+        completada: completada !== undefined ? Boolean(completada) : Boolean(prev.completada),
+        nota: nota !== undefined ? nota : (prev.nota || ''),
+        fotoEvidencia: fotoEvidencia !== undefined ? fotoEvidencia : (prev.fotoEvidencia || ''),
+        fotoNombre: fotoNombre !== undefined ? fotoNombre : (prev.fotoNombre || ''),
+        horaCheck: completada === false ? '' : (completada ? horaCheck : (prev.horaCheck || horaCheck)),
+        realizadoPor: completada === false ? '' : (usuario?.nombre || usuario?.email || prev.realizadoPor || 'Soporte'),
+        realizadoPorEmail: completada === false ? '' : (usuario?.email || prev.realizadoPorEmail || ''),
+        updatedAtMs: Date.now(),
+      };
+
+      if (modoLocal) {
+        const exists = recurrentesChecks.some((c) => c.id === docId);
+        const next = exists
+          ? recurrentesChecks.map((c) => (c.id === docId ? payload : c))
+          : [...recurrentesChecks, payload];
+        setRecurrentesChecks(next);
+        writeLocalFallback('recurrentesChecks', next);
+      } else {
+        await setSoporteDoc(SOPORTE_COLLECTIONS.recurrentesChecks, docId, payload);
+      }
+    },
+    [recurrentesChecks, modoLocal, usuario]
+  );
+
+  const cargarRutinasSugeridas = useCallback(async () => {
+    const existingTitles = new Set(recurrentes.map((r) => (r.titulo || '').trim().toLowerCase()));
+    const faltantes = initialRecurrentes.filter((r) => !existingTitles.has(r.titulo.trim().toLowerCase()));
+    if (faltantes.length === 0) {
+      toast('Las rutinas sugeridas ya están cargadas', 'info');
+      return;
+    }
+    if (modoLocal) {
+      const next = [...recurrentes, ...faltantes];
+      setRecurrentes(next);
+      writeLocalFallback('recurrentes', next);
+    } else {
+      await Promise.all(
+        faltantes.map((item) =>
+          setSoporteDoc(SOPORTE_COLLECTIONS.recurrentes, item.id, {
+            ...item,
+            creadoPor: usuario?.nombre || 'Soporte',
+            createdAtMs: Date.now(),
+          })
+        )
+      );
+    }
+    toast(`Se agregaron ${faltantes.length} rutinas diarias base`, 'success');
+  }, [recurrentes, modoLocal, usuario]);
+
   const cargarDatosIniciales = useCallback(async () => {
     if (seeding) return;
     setSeeding(true);
@@ -726,6 +867,8 @@ function ticketStatusToTask(status = 'TODO') {
       quejas,
       eventos,
       bitacoras,
+      recurrentes,
+      recurrentesChecks,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -749,6 +892,11 @@ function ticketStatusToTask(status = 'TODO') {
       eliminarEvento,
       guardarBitacora,
       eliminarBitacora,
+      crearRecurrente,
+      actualizarRecurrente,
+      eliminarRecurrente,
+      guardarCheckRecurrente,
+      cargarRutinasSugeridas,
       cargarDatosIniciales,
     }),
     [
@@ -768,6 +916,8 @@ function ticketStatusToTask(status = 'TODO') {
       quejas,
       eventos,
       bitacoras,
+      recurrentes,
+      recurrentesChecks,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -791,6 +941,11 @@ function ticketStatusToTask(status = 'TODO') {
       eliminarEvento,
       guardarBitacora,
       eliminarBitacora,
+      crearRecurrente,
+      actualizarRecurrente,
+      eliminarRecurrente,
+      guardarCheckRecurrente,
+      cargarRutinasSugeridas,
       cargarDatosIniciales,
     ]
   );

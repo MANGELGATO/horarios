@@ -13,7 +13,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
-import { CalendarDays, Download, Database, AlertTriangle, Monitor, Projector, DoorOpen } from 'lucide-react';
+import { CalendarDays, Download, Database, AlertTriangle, Monitor, Projector, DoorOpen, Repeat } from 'lucide-react';
 import html2pdf from 'html2pdf.js';
 import { useSoporte } from '../SoporteContext';
 import { toast } from '../components/Toast';
@@ -30,6 +30,8 @@ export default function SoporteDashboard() {
     labs,
     mantenimiento,
     eventos,
+    recurrentes,
+    recurrentesChecks,
     prestamosActivos,
     ocupacion,
     cargarDatosIniciales,
@@ -44,6 +46,22 @@ export default function SoporteDashboard() {
       (ev) => (ev.fecha || '').startsWith(pref) && ev.estado !== 'Cancelado'
     ).length;
   }, [eventos]);
+
+  const rutinasHoyStats = useMemo(() => {
+    const now = new Date();
+    const hoyISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const dow = now.getDay();
+    const aplicables = (recurrentes || []).filter((r) => {
+      if (r.activa === false) return false;
+      const dias = Array.isArray(r.diasSemana) && r.diasSemana.length > 0 ? r.diasSemana : [1, 2, 3, 4, 5];
+      return dias.includes(dow);
+    });
+    const hechas = aplicables.filter((r) => {
+      const chk = (recurrentesChecks || []).find((c) => c.id === `${hoyISO}__${r.id}` || (c.fecha === hoyISO && c.tareaId === r.id));
+      return Boolean(chk?.completada);
+    }).length;
+    return { hechas, total: aplicables.length };
+  }, [recurrentes, recurrentesChecks]);
 
   const firstName = (usuario?.nombre || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
 
@@ -149,6 +167,14 @@ export default function SoporteDashboard() {
         </div>
 
         <div className="action-buttons" data-html2canvas-ignore="true">
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => navigate('/soporte/recurrentes')}
+          >
+            <Repeat size={16} style={{ color: 'var(--mc-green)' }} />
+            Rutinas de hoy ({rutinasHoyStats.hechas}/{rutinasHoyStats.total})
+          </button>
           <button
             type="button"
             className="btn btn-outline"

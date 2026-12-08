@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   CalendarDays,
   CheckSquare,
+  Repeat,
   MessageSquare,
   Wrench,
   AlertTriangle,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/soporte', end: true, label: 'Dashboard KPIs', icon: LayoutDashboard },
   { to: '/soporte/eventos', label: 'Eventos del mes', icon: CalendarDays },
   { to: '/soporte/asignaciones', label: 'Asignaciones', icon: CheckSquare },
+  { to: '/soporte/recurrentes', label: 'Tareas Recurrentes', icon: Repeat },
   { to: '/soporte/fallas', label: 'Fallas (Tickets)', icon: AlertTriangle },
   { to: '/soporte/laboratorios', label: 'Laboratorios', icon: Monitor },
   { to: '/soporte/bitacoras', label: 'Bitácoras', icon: FileSpreadsheet },
@@ -38,6 +40,7 @@ const PAGE_TITLES = {
   '/soporte': 'Dashboard / KPIs de Soporte',
   '/soporte/eventos': 'Eventos del Mes',
   '/soporte/asignaciones': 'Asignaciones de Tareas',
+  '/soporte/recurrentes': 'Tareas Recurrentes (Checklist Diario)',
   '/soporte/fallas': 'Pizarra de Fallas (Tickets)',
   '/soporte/laboratorios': 'Laboratorios y Mapa de PCs',
   '/soporte/bitacoras': 'Bitácoras de Laboratorios (Captura y Estadísticas)',
@@ -54,6 +57,8 @@ export default function SoporteLayout() {
     tickets,
     labs,
     eventos,
+    recurrentes,
+    recurrentesChecks,
     modoLocal,
     cargarDatosIniciales,
     seeding,
@@ -90,9 +95,18 @@ export default function SoporteLayout() {
 
   const now = new Date();
   const mesActualPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const hoyISO = `${mesActualPrefix}-${String(now.getDate()).padStart(2, '0')}`;
+  const dowHoy = now.getDay();
   const eventosMesCount = (eventos || []).filter(
     (ev) => (ev.fecha || '').startsWith(mesActualPrefix) && ev.estado !== 'Cancelado' && ev.estado !== 'Realizado'
   ).length;
+  const recurrentesPendHoy = (recurrentes || []).filter((r) => {
+    if (r.activa === false) return false;
+    const dias = Array.isArray(r.diasSemana) && r.diasSemana.length > 0 ? r.diasSemana : [1, 2, 3, 4, 5];
+    if (!dias.includes(dowHoy)) return false;
+    const chk = (recurrentesChecks || []).find((c) => c.id === `${hoyISO}__${r.id}` || (c.fecha === hoyISO && c.tareaId === r.id));
+    return !chk?.completada;
+  }).length;
 
   const todoVacio = !cargando && tasks.length === 0 && tickets.length === 0 && labs.length === 0;
 
@@ -150,9 +164,11 @@ export default function SoporteLayout() {
                   ? openTicketsCount
                   : item.to === '/soporte/asignaciones'
                     ? pendingTasksCount
-                    : item.to === '/soporte/eventos'
-                      ? eventosMesCount
-                      : 0;
+                    : item.to === '/soporte/recurrentes'
+                      ? recurrentesPendHoy
+                      : item.to === '/soporte/eventos'
+                        ? eventosMesCount
+                        : 0;
               return (
                 <NavLink
                   key={item.to}

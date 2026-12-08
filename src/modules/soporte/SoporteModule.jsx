@@ -4,6 +4,7 @@ import SoporteLayout from './components/SoporteLayout';
 import SoporteDashboard from './pages/SoporteDashboard';
 import Eventos from './pages/Eventos';
 import Asignaciones from './pages/Asignaciones';
+import TareasRecurrentes from './pages/TareasRecurrentes';
 import Tickets from './pages/Tickets';
 import Laboratorios from './pages/Laboratorios';
 import Bitacoras from './pages/Bitacoras';
@@ -24,6 +25,7 @@ export default function SoporteModule({ usuario, horariosDinamicos, simulacion, 
           <Route index element={<SoporteDashboard />} />
           <Route path="eventos" element={<Eventos />} />
           <Route path="asignaciones" element={<Asignaciones />} />
+          <Route path="recurrentes" element={<TareasRecurrentes />} />
           <Route path="fallas" element={<Tickets />} />
           <Route path="laboratorios" element={<Laboratorios />} />
           <Route path="bitacoras" element={<Bitacoras />} />
