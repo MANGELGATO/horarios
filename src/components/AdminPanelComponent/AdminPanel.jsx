@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, writeBatch, addDoc } from 'firebase/firestore'
 import { db, eliminarSolicitudEquipo, autorizarCorreo, eliminarCorreoAutorizado } from '../../firebase'
+import { notificarApp } from '../../utils/notifications'
+import { appAlert, appConfirm } from '../../utils/dialog'
 import AdminConfigTab from './AdminConfigTab'
 import AdminAccesosTab from './AdminAccesosTab'
 import { descargarCSV, descargarJSON, fechaHoyArchivo } from './exportUtils'
@@ -720,7 +722,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
       }
 
       if (todasLasClases.length === 0) {
-        alert('No se detectaron clases en la cuadrícula. Intenta con la pestaña de pegado manual.');
+        await appAlert('No se detectaron clases en la cuadrícula. Intenta con la pestaña de pegado manual.', 'Sin clases detectadas');
       } else {
         setClasesImportadas(todasLasClases.map(c => ({ ...c, seleccionado: true })));
         const primera = todasLasClases[0];
@@ -729,26 +731,26 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
           if (primera.grupo) setGrupoImportar(primera.grupo);
           if (primera.turno) setTurnoImportar(primera.turno);
         }
-        mostrarMensaje(`¡PDF procesado! Se detectaron ${todasLasClases.length} clases.`);
+        mostrarMensaje(`PDF procesado: se detectaron ${todasLasClases.length} clases.`);
       }
     } catch (err) {
       console.error(err);
-      alert('Error al leer el PDF: ' + err.message);
+      await appAlert({ title: 'Error al leer PDF', message: err.message, variant: 'danger' });
     } finally {
       setCargandoImportar(false);
     }
   };
 
-  const procesarTextoImportar = () => {
+  const procesarTextoImportar = async () => {
     if (!textoImportar.trim()) {
-      alert('Por favor, pega el texto del horario primero.');
+      await appAlert('Por favor, pega el texto del horario primero.', 'Texto vacío');
       return;
     }
     setCargandoImportar(true);
     try {
       const clases = parsearHorariosDeTexto(textoImportar, carreraImportar, turnoImportar);
       if (clases.length === 0) {
-        alert('No se detectaron clases en el texto. Verifica el formato.');
+        await appAlert('No se detectaron clases en el texto. Verifica el formato.', 'Sin resultados');
       } else {
         setClasesImportadas(clases.map(c => ({ 
           ...c, 
@@ -760,7 +762,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
         mostrarMensaje(`Se reconocieron ${clases.length} clases del texto.`);
       }
     } catch (err) {
-      alert('Error al parsear texto: ' + err.message);
+      await appAlert({ title: 'Error al analizar texto', message: err.message, variant: 'danger' });
     } finally {
       setCargandoImportar(false);
     }
@@ -771,11 +773,17 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   const confirmarImportacion = async () => {
     const clasesAImportar = clasesImportadas.filter(c => c.seleccionado);
     if (clasesAImportar.length === 0) {
-      alert('No has seleccionado ninguna clase para importar.');
+      await appAlert('No has seleccionado ninguna clase para importar.', 'Sin selección');
       return;
     }
     
-    if (!confirm(`¿Seguro que deseas importar ${clasesAImportar.length} clases al vaciado de ${planAdminHorarios === 'mixta' ? 'Modalidad Mixta (horarios_mixto)' : 'Plan Normal (horarios)'}?`)) {
+    const ok = await appConfirm({
+      title: 'Confirmar importación de horarios',
+      message: `¿Deseas importar ${clasesAImportar.length} clases al vaciado de ${planAdminHorarios === 'mixta' ? 'Modalidad Mixta (horarios_mixto)' : 'Plan Normal (horarios)'}?`,
+      confirmText: 'Sí, importar',
+      variant: 'info',
+    });
+    if (!ok) {
       return;
     }
     
@@ -818,7 +826,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
       setTextoImportar('');
     } catch (err) {
       console.error(err);
-      alert('Error al guardar la importación: ' + err.message);
+      await appAlert({ title: 'Error al guardar la importación', message: err.message, variant: 'danger' });
     } finally {
       setGuardandoImportacion(false);
     }
@@ -891,7 +899,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   const guardarClaseDB = async (e) => {
     e.preventDefault()
     if (!formClase.carrera || !formClase.grupo || !formClase.materia || !formClase.profesor || !formClase.salon) {
-      alert('Por favor, llena todos los campos obligatorios.')
+      await appAlert('Por favor, llena todos los campos obligatorios.', 'Campos incompletos')
       return
     }
     setGuardandoClase(true)
@@ -934,7 +942,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const eliminarClaseDB = async (claseId) => {
-    if (!confirm('¿Eliminar esta clase permanentemente del horario?')) return
+    const ok = await appConfirm({
+      title: 'Eliminar clase',
+      message: '¿Eliminar esta clase permanentemente del horario?',
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     try {
       await deleteDoc(doc(db, coleccionHorarios, claseId))
       mostrarMensaje('Clase eliminada')
@@ -945,7 +959,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const inicializarSemilla = async () => {
-    if (!confirm('¿Seguro que deseas inicializar Firestore con los horarios estáticos de semilla?\n\nEsto creará todas las clases en la base de datos y facilitará las pruebas.')) return
+    const ok = await appConfirm({
+      title: 'Cargar semilla local',
+      message: '¿Seguro que deseas inicializar Firestore con los horarios estáticos de semilla?\n\nEsto creará todas las clases en la base de datos.',
+      confirmText: 'Sí, cargar semilla',
+      variant: 'warning',
+    })
+    if (!ok) return
     setSeeding(true)
     mostrarMensaje('Iniciando carga de semilla de horarios...')
     try {
@@ -1041,8 +1061,8 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }, [])
 
   const mostrarMensaje = (texto) => {
-    setMensaje(texto)
-    setTimeout(() => setMensaje(''), 3000)
+    const esError = /^error|no se pudo/i.test(String(texto || ''))
+    notificarApp('Panel Admin', texto, esError ? 'error' : 'success')
   }
 
   const cambiarRol = async (userId, nuevoRol) => {
@@ -1065,7 +1085,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const eliminarUsuario = async (userId) => {
-    if (!confirm('¿Eliminar este usuario permanentemente?')) return
+    const ok = await appConfirm({
+      title: 'Eliminar usuario',
+      message: '¿Eliminar este usuario permanentemente del sistema?',
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     try {
       await deleteDoc(doc(db, 'usuarios', userId))
       mostrarMensaje('Usuario eliminado')
@@ -1075,7 +1101,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const reiniciarPreferencias = async (userId) => {
-    if (!confirm('¿Reiniciar preferencias de este usuario?')) return
+    const ok = await appConfirm({
+      title: 'Reiniciar preferencias',
+      message: '¿Reiniciar carrera, grupo y turno guardados de este usuario?',
+      confirmText: 'Sí, reiniciar',
+      variant: 'warning',
+    })
+    if (!ok) return
     try {
       await updateDoc(doc(db, 'usuarios', userId), { preferencias: null })
       mostrarMensaje('Preferencias reiniciadas')
@@ -1085,7 +1117,13 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const reiniciarTodosEstudiantes = async () => {
-    if (!confirm('¿Reiniciar preferencias de TODOS los estudiantes?\n\nEsto borrará su carrera, grupo y turno guardados.\nTendrán que configurarlo de nuevo al iniciar sesión.')) return
+    const ok = await appConfirm({
+      title: 'Reiniciar a todos los estudiantes',
+      message: '¿Reiniciar preferencias de TODOS los estudiantes?\n\nEsto borrará su carrera, grupo y turno guardados y tendrán que configurarlo de nuevo al iniciar sesión.',
+      confirmText: 'Sí, reiniciar a todos',
+      variant: 'danger',
+    })
+    if (!ok) return
     setConfirmandoReset(true)
     try {
       const estudiantes = usuarios.filter(u => u.rol === 'estudiante' && u.preferencias)

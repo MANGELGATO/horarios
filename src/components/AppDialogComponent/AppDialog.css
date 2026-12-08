@@ -1,0 +1,187 @@
+/* ═══════════════════════════════════════════════════════
+   APP DIALOG (ALERT / CONFIRM / PROMPT) — ModernCSS.dev
+═══════════════════════════════════════════════════════ */
+.mc-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(15, 14, 20, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: mcDialogFade 0.16s ease;
+}
+
+.mc-dialog {
+  position: relative;
+  overflow: hidden;
+  width: min(440px, 100%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.38);
+  animation: mcDialogPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mc-dialog::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--mc-gradient);
+}
+
+.mc-dialog--danger::before  { background: linear-gradient(90deg, var(--mc-danger), var(--mc-secondary)); }
+.mc-dialog--warning::before { background: linear-gradient(90deg, var(--mc-yellow), var(--mc-secondary)); }
+
+.mc-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem 0.75rem;
+}
+
+.mc-dialog__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.mc-dialog__icon--danger  { background: rgba(225, 29, 72, 0.15); color: var(--mc-danger); }
+.mc-dialog__icon--warning { background: rgba(222, 223, 64, 0.18); color: #a16207; }
+.mc-dialog__icon--info    { background: rgba(0, 187, 203, 0.16); color: #008391; }
+
+.dark-mode .mc-dialog__icon--warning { color: var(--mc-yellow); }
+.dark-mode .mc-dialog__icon--info    { color: var(--mc-blue); }
+
+.mc-dialog__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.mc-dialog__titles h3 {
+  margin: 0;
+  font-family: var(--brand-font-alt);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.mc-dialog__close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mc-dialog__close:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mc-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0 1.25rem 1.25rem;
+}
+
+.mc-dialog__message {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.mc-dialog__input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mc-dialog__input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.mc-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding-top: 0.35rem;
+}
+
+.mc-dialog__btn {
+  padding: 0.52rem 1rem;
+  border-radius: var(--radius-md);
+  font-family: var(--brand-font-alt);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  transition: transform 0.14s ease, filter 0.14s ease, background 0.14s ease;
+}
+
+.mc-dialog__btn:hover {
+  transform: translateY(-1px);
+}
+
+.mc-dialog__btn--cancel {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+}
+
+.mc-dialog__btn--cancel:hover {
+  color: var(--color-text);
+  border-color: var(--color-text-muted);
+}
+
+.mc-dialog__btn--confirm {
+  background: linear-gradient(135deg, var(--mc-primary), var(--mc-secondary));
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 14px rgba(171, 121, 214, 0.32);
+}
+
+.mc-dialog__btn--danger {
+  background: linear-gradient(135deg, var(--mc-danger), #be123c);
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.32);
+}
+
+.mc-dialog__btn--warning {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.3);
+}
+
+@keyframes mcDialogFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes mcDialogPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}

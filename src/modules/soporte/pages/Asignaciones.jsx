@@ -3,12 +3,27 @@ import { Search, Plus, Send, Edit2, Trash2, X, Clock } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
 import { getEstadoSalonEnHorarios } from '../utils/horariosSync';
 import { toast } from '../components/Toast';
+import { appConfirm } from '../../../utils/dialog';
+
+const ticketStatusToTask = (status = 'TODO') => {
+  if (status === 'DONE') return 'Concluido';
+  if (status === 'IN_PROGRESS') return 'En proceso';
+  return 'Pendiente';
+};
+
+const taskStatusToTicket = (estatus = 'Pendiente') => {
+  const s = String(estatus).toLowerCase();
+  if (s === 'concluido') return 'DONE';
+  if (s === 'en proceso') return 'IN_PROGRESS';
+  return 'TODO';
+};
 
 export default function Asignaciones() {
   const {
     usuario,
     esAdminSoporte,
     tasks,
+    tickets,
     horariosDinamicos,
     simulacion,
     salonesHorarios,
@@ -16,6 +31,8 @@ export default function Asignaciones() {
     crearTarea,
     actualizarTarea,
     eliminarTarea,
+    actualizarTicket,
+    eliminarTicket,
   } = useSoporte();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,15 +55,62 @@ export default function Asignaciones() {
 
   const [editData, setEditData] = useState({
     estatus: '',
+    laboratorista: '',
     queSeRealizo: '',
   });
 
   const firstName = (usuario?.nombre || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
   const userEmail = (usuario?.email || '').toLowerCase();
 
+  // Unifica tareas + tickets pendientes y concluidos que aún no tengan tarea espejo (legacy o enviados por docentes)
+  const itemsUnificados = useMemo(() => {
+    const taskIds = new Set(tasks.map((t) => t.id));
+    const linkedTicketIds = new Set(tasks.map((t) => t.linkedTicketId).filter(Boolean));
+
+    const fromTasks = tasks.map((t) => ({
+      ...t,
+      _source: 'tarea',
+      _sourceBadge:
+        t.origen === 'docente'
+          ? 'Docente'
+          : t.origen === 'ticket' || t.linkedTicketId
+            ? 'Sincronizado'
+            : null,
+    }));
+
+    const fromUnlinkedTickets = tickets
+      .filter((tk) => !linkedTicketIds.has(tk.id) && !(tk.linkedTaskId && taskIds.has(tk.linkedTaskId)))
+      .map((tk) => ({
+        id: `ticket-${tk.id}`,
+        _ticketId: tk.id,
+        _source: 'ticket',
+        _sourceBadge: tk.origen === 'docente' ? 'Docente' : 'Ticket',
+        folio: tk.folio ? `T-${tk.folio}` : 'T',
+        aula: tk.aula || 'General',
+        fecha:
+          tk.fecha ||
+          (tk.createdAt?.toDate
+            ? tk.createdAt.toDate().toLocaleDateString('es-MX')
+            : tk.createdAtMs
+              ? new Date(tk.createdAtMs).toLocaleDateString('es-MX')
+              : 'Reciente'),
+        laboratorista: tk.assignee || 'Sin asignar',
+        correo: '',
+        categoria: tk.category || 'General',
+        descripcion: tk.title + (tk.description ? ` — ${tk.description}` : ''),
+        prioridad: tk.prioridad || 'Media',
+        entrega: tk.origen === 'docente' ? 'Solicitud Docente' : 'Ticket Kanban',
+        estatus: ticketStatusToTask(tk.status),
+        observaciones: tk.description || '',
+        queSeRealizo: tk.queSeRealizo || '',
+      }));
+
+    return [...fromTasks, ...fromUnlinkedTickets];
+  }, [tasks, tickets]);
+
   const filteredTasks = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return tasks.filter((task) => {
+    return itemsUnificados.filter((task) => {
       if (prioridadFiltro !== 'Todas' && task.prioridad !== prioridadFiltro) return false;
       if (soloMias && firstName) {
         const matchName = (task.laboratorista || '').toLowerCase().includes(firstName);
@@ -62,9 +126,10 @@ export default function Asignaciones() {
         task.descripcion,
         task.estatus,
         task.observaciones,
+        task._sourceBadge,
       ].some((val) => String(val || '').toLowerCase().includes(q));
     });
-  }, [tasks, searchTerm, prioridadFiltro, soloMias, firstName, userEmail]);
+  }, [itemsUnificados, searchTerm, prioridadFiltro, soloMias, firstName, userEmail]);
 
   const pendingTasks = filteredTasks.filter((t) => t.estatus !== 'Concluido');
   const completedTasks = filteredTasks.filter((t) => t.estatus === 'Concluido');
@@ -113,7 +178,7 @@ export default function Asignaciones() {
         observaciones: '',
       });
       setShowForm(false);
-      toast('Tarea asignada y guardada en tiempo real', 'success');
+      toast('Tarea asignada y sincronizada con Tickets Kanban', 'success');
     } catch {
       toast('Error al guardar la tarea', 'error');
     } finally {
@@ -125,6 +190,7 @@ export default function Asignaciones() {
     setEditingTask(task);
     setEditData({
       estatus: task.estatus || 'Pendiente',
+      laboratorista: task.laboratorista === 'Sin asignar' ? '' : (task.laboratorista || ''),
       queSeRealizo: task.queSeRealizo || '',
     });
   };
@@ -134,26 +200,45 @@ export default function Asignaciones() {
     if (!editingTask) return;
     setSaving(true);
     try {
-      await actualizarTarea(editingTask.id, {
-        estatus: editData.estatus,
-        queSeRealizo: editData.queSeRealizo,
-      });
+      if (editingTask._source === 'ticket') {
+        await actualizarTicket(editingTask._ticketId, {
+          status: taskStatusToTicket(editData.estatus),
+          assignee: editData.laboratorista.trim(),
+          queSeRealizo: editData.queSeRealizo,
+        });
+      } else {
+        await actualizarTarea(editingTask.id, {
+          estatus: editData.estatus,
+          laboratorista: editData.laboratorista.trim() || editingTask.laboratorista,
+          queSeRealizo: editData.queSeRealizo,
+        });
+      }
       setEditingTask(null);
-      toast('Estatus de la tarea actualizado', 'success');
+      toast('Estatus actualizado y sincronizado', 'success');
     } catch {
-      toast('No se pudo actualizar la tarea', 'error');
+      toast('No se pudo actualizar el registro', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (task) => {
-    if (!window.confirm(`¿Eliminar la tarea #${task.folio || ''} (${task.descripcion})?`)) return;
+    const ok = await appConfirm({
+      title: task._source === 'ticket' ? 'Eliminar ticket' : 'Eliminar tarea',
+      message: `¿Eliminar #${task.folio || ''} (${task.descripcion})?`,
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
-      await eliminarTarea(task.id);
-      toast('Tarea eliminada', 'info');
+      if (task._source === 'ticket') {
+        await eliminarTicket(task._ticketId);
+      } else {
+        await eliminarTarea(task.id);
+      }
+      toast('Registro eliminado', 'info');
     } catch {
-      toast('No se pudo eliminar la tarea', 'error');
+      toast('No se pudo eliminar el registro', 'error');
     }
   };
 
@@ -176,7 +261,7 @@ export default function Asignaciones() {
           <Search size={17} className="search-icon" />
           <input
             type="text"
-            placeholder="Buscar tarea, laboratorista, aula..."
+            placeholder="Buscar tarea, ticket, responsable, aula..."
             className="form-input"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -223,7 +308,7 @@ export default function Asignaciones() {
 
       {showForm && (
         <div className="card" style={{ borderLeft: '4px solid var(--sp-utj-green)' }}>
-          <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem' }}>Asignar Nueva Tarea</h3>
+          <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem' }}>Asignar Nueva Tarea (se reflejará también en Tickets)</h3>
           <form onSubmit={handleSubmit}>
             <div className="form-row-3">
               <div className="form-group">
@@ -314,14 +399,14 @@ export default function Asignaciones() {
           className={`btn ${activeTab === 'asignadas' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('asignadas')}
         >
-          Tareas Pendientes / En proceso ({pendingTasks.length})
+          Pendientes / En proceso ({pendingTasks.length})
         </button>
         <button
           type="button"
           className={`btn ${activeTab === 'concluidas' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('concluidas')}
         >
-          Tareas Concluidas ({completedTasks.length})
+          Concluidas ({completedTasks.length})
         </button>
       </div>
 
@@ -337,7 +422,7 @@ export default function Asignaciones() {
                 <th>Categoría</th>
                 <th>Descripción</th>
                 <th>Prioridad</th>
-                <th>Entrega</th>
+                <th>Origen / Entrega</th>
                 <th>Estatus</th>
                 <th>Acciones</th>
               </tr>
@@ -371,6 +456,11 @@ export default function Asignaciones() {
                         <span className="category-text">{task.categoria}</span>
                       </td>
                       <td className="desc-cell" title={`${task.descripcion}${task.queSeRealizo ? `\nRealizado: ${task.queSeRealizo}` : ''}`}>
+                        {task._sourceBadge && (
+                          <span className={`sync-origin-pill sync-origin-pill--${task._sourceBadge.toLowerCase()}`}>
+                            {task._sourceBadge}
+                          </span>
+                        )}
                         {task.descripcion}
                       </td>
                       <td>{getPriorityBadge(task.prioridad)}</td>
@@ -387,13 +477,13 @@ export default function Asignaciones() {
                           >
                             <Edit2 size={15} />
                           </button>
-                          {esAdminSoporte && (
+                          {(esAdminSoporte || task._source === 'ticket') && (
                             <button
                               type="button"
                               className="btn btn-outline"
                               style={{ padding: '0.35rem', color: 'var(--sp-status-alta)' }}
                               onClick={() => handleDelete(task)}
-                              title="Eliminar tarea"
+                              title="Eliminar"
                             >
                               <Trash2 size={15} />
                             </button>
@@ -406,7 +496,7 @@ export default function Asignaciones() {
               ) : (
                 <tr>
                   <td colSpan="10" style={{ textAlign: 'center', padding: '2rem', color: 'var(--sp-text-secondary)' }}>
-                    No se encontraron tareas en esta sección.
+                    No se encontraron tareas ni tickets en esta sección.
                   </td>
                 </tr>
               )}
@@ -420,7 +510,7 @@ export default function Asignaciones() {
         <div className="modal-overlay" onClick={() => setEditingTask(null)}>
           <div className="modal-content card" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0 }}>Actualizar Tarea #{editingTask.folio || ''}</h3>
+              <h3 style={{ margin: 0 }}>Actualizar #{editingTask.folio || ''}</h3>
               <button
                 type="button"
                 className="btn btn-outline"
@@ -442,7 +532,19 @@ export default function Asignaciones() {
 
             <form onSubmit={handleEditSubmit}>
               <div className="form-group">
-                <label className="form-label">Estatus de la Tarea</label>
+                <label className="form-label">Responsable</label>
+                <input
+                  type="text"
+                  list="soporte-team-list"
+                  className="form-input"
+                  placeholder="Selecciona o escribe responsable..."
+                  value={editData.laboratorista}
+                  onChange={(e) => setEditData({ ...editData, laboratorista: e.target.value })}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Estatus</label>
                 <select
                   className="form-input"
                   value={editData.estatus}
@@ -465,7 +567,7 @@ export default function Asignaciones() {
                   required={editData.estatus === 'Concluido'}
                 />
                 {editData.estatus === 'Concluido' && (
-                  <small style={{ color: 'var(--sp-status-alta)' }}>* Obligatorio al concluir una tarea.</small>
+                  <small style={{ color: 'var(--sp-status-alta)' }}>* Obligatorio al concluir.</small>
                 )}
               </div>
 

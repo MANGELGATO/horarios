@@ -8,6 +8,7 @@ import {
   Wrench,
   AlertTriangle,
   Monitor,
+  FileSpreadsheet,
   Bell,
   BellRing,
   Database,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { to: '/soporte/asignaciones', label: 'Asignaciones', icon: CheckSquare },
   { to: '/soporte/fallas', label: 'Fallas (Tickets)', icon: AlertTriangle },
   { to: '/soporte/laboratorios', label: 'Laboratorios', icon: Monitor },
+  { to: '/soporte/bitacoras', label: 'Bitácoras', icon: FileSpreadsheet },
   { to: '/soporte/mantenimiento', label: 'Mantenimiento', icon: Wrench },
   { to: '/soporte/quejas', label: 'Quejas y Sugerencias', icon: MessageSquare },
 ];
@@ -38,6 +40,7 @@ const PAGE_TITLES = {
   '/soporte/asignaciones': 'Asignaciones de Tareas',
   '/soporte/fallas': 'Pizarra de Fallas (Tickets)',
   '/soporte/laboratorios': 'Laboratorios y Mapa de PCs',
+  '/soporte/bitacoras': 'Bitácoras de Laboratorios (Captura y Estadísticas)',
   '/soporte/mantenimiento': 'Reportes a Mantenimiento Institucional',
   '/soporte/quejas': 'Quejas y Sugerencias',
 };

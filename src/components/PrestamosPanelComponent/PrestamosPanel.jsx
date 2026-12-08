@@ -4,7 +4,8 @@ import { collection, query, onSnapshot, doc, deleteDoc, updateDoc, serverTimesta
 import { db } from '../../firebase'
 import './PrestamosPanel.css'
 import '../RoomCardComponent/RoomCard.css'
-import { enviarNotificacion, solicitarPermiso, NOTIFICATION_TAG } from '../../utils/notifications'
+import { enviarNotificacion, notificarApp, solicitarPermiso, NOTIFICATION_TAG } from '../../utils/notifications'
+import { appConfirm, appPrompt } from '../../utils/dialog'
 
 let audioCtx = null
 
@@ -87,15 +88,13 @@ function PrestamosPanel({ usuario }) {
   const [diaActivo, setDiaActivo] = useState(getDiaActual)
   const [filtroTemp, setFiltroTemp] = useState('activos') // 'activos' | 'devueltos' | 'todos'
   const [busqueda, setBusqueda] = useState('')
-  const [toastMsg, setToastMsg] = useState('')
 
   const hoyStr = new Date().toISOString().split('T')[0]
   const alertadas10 = useRef(new Set())
   const alertadasFin = useRef(new Set())
 
-  const mostrarAviso = (txt) => {
-    setToastMsg(txt)
-    setTimeout(() => setToastMsg(''), 3000)
+  const mostrarAviso = (txt, type = 'success') => {
+    notificarApp('Préstamos de Equipo', txt, type)
   }
 
   useEffect(() => {
@@ -164,12 +163,19 @@ function PrestamosPanel({ usuario }) {
   }
 
   const handleEliminar = async (id) => {
-    if (!window.confirm('¿Seguro que deseas eliminar este préstamo?')) return
+    const ok = await appConfirm({
+      title: 'Eliminar préstamo',
+      message: '¿Seguro que deseas eliminar este préstamo permanentemente?',
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    })
+    if (!ok) return
     try {
       await deleteDoc(doc(db, 'prestamos_proyectores', id))
-      mostrarAviso('Préstamo eliminado')
+      mostrarAviso('Préstamo eliminado correctamente', 'info')
     } catch (error) {
       console.error('Error eliminando préstamo:', error)
+      mostrarAviso('No se pudo eliminar el préstamo', 'error')
     }
   }
 
@@ -180,15 +186,23 @@ function PrestamosPanel({ usuario }) {
         aprobadoPor: usuario?.nombre || usuario?.email || 'Soporte',
         aprobadoEn: serverTimestamp(),
       })
-      mostrarAviso(`Solicitud de ${p.maestro} aprobada`)
+      mostrarAviso(`Solicitud de ${p.maestro} aprobada`, 'success')
     } catch (error) {
       console.error('Error aprobando solicitud:', error)
-      mostrarAviso('Error al aprobar (verifica reglas Firestore)')
+      mostrarAviso('Error al aprobar (verifica reglas Firestore)', 'error')
     }
   }
 
   const handleRechazar = async (p) => {
-    const motivo = window.prompt(`Motivo del rechazo para ${p.maestro} (opcional):`, 'Sin equipo disponible en ese horario')
+    const motivo = await appPrompt({
+      title: 'Rechazar solicitud de préstamo',
+      message: `Indica el motivo del rechazo para ${p.maestro} (opcional):`,
+      defaultValue: 'Sin equipo disponible en ese horario',
+      placeholder: 'Ej. Sin equipo disponible en ese horario...',
+      confirmText: 'Rechazar solicitud',
+      cancelText: 'Cancelar',
+      variant: 'warning',
+    })
     if (motivo === null) return
     try {
       await updateDoc(doc(db, 'prestamos_proyectores', p.id), {
@@ -197,10 +211,10 @@ function PrestamosPanel({ usuario }) {
         revisadoPor: usuario?.nombre || usuario?.email || 'Soporte',
         revisadoEn: serverTimestamp(),
       })
-      mostrarAviso(`Solicitud de ${p.maestro} rechazada`)
+      mostrarAviso(`Solicitud de ${p.maestro} rechazada`, 'warning')
     } catch (error) {
       console.error('Error rechazando solicitud:', error)
-      mostrarAviso('Error al rechazar solicitud')
+      mostrarAviso('Error al rechazar solicitud', 'error')
     }
   }
 
@@ -287,8 +301,6 @@ function PrestamosPanel({ usuario }) {
 
   return (
     <div className="prestamos-view">
-      {toastMsg && <div className="prestamos-toast">{toastMsg}</div>}
-
       <div className="prestamos-header">
         <div>
           <h2 className="prestamos-title">Gestión de Préstamos</h2>

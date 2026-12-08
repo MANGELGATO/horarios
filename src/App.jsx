@@ -24,7 +24,6 @@ import ConflictosView from './components/ConflictosComponent/ConflictosView'
 import RoomCard from './components/RoomCardComponent/RoomCard'
 import LoginPage from './components/LoginPage/LoginPage'
 import InfoPage from './components/InfoPage/InfoPage'
-import PrintPage from './components/PrintPageComponent/PrintPage'
 import AdminPanel from './components/AdminPanelComponent/AdminPanel'
 import SetupProfile from './components/SetupProfileComponent/SetupProfile'
 import ViewSelector from './components/ViewSelectorComponent/ViewSelector'
@@ -33,9 +32,13 @@ import MisClases from './components/MisClasesComponent/MisClases'
 import MisPrestamos from './components/MisPrestamosComponent/MisPrestamos'
 import PrestamoModal from './components/PrestamoModalComponent/PrestamoModal'
 import NotificationCenter from './components/NotificationCenterComponent/NotificationCenter'
+import AppDialog from './components/AppDialogComponent/AppDialog'
+import { SolicitudSoporteModal, QuejaSugerenciaModal } from './components/DocenteSoporteModals/DocenteSoporteModals'
+import { appAlert } from './utils/dialog'
 import './App.css'
 
 const SoporteModule = lazy(() => import('./modules/soporte/SoporteModule'))
+const PrintPage = lazy(() => import('./components/PrintPageComponent/PrintPage'))
 
 function App() {
   const navigate = useNavigate()
@@ -83,6 +86,8 @@ function App() {
     return localStorage.getItem('tema-horarios') || 'oscuro'
   })
   const [mostrarSolicitud, setMostrarSolicitud] = useState(false)
+  const [mostrarSolicitudSoporte, setMostrarSolicitudSoporte] = useState(false)
+  const [mostrarQuejaSoporte, setMostrarQuejaSoporte] = useState(false)
   const [mostrarPrestamoModal, setMostrarPrestamoModal] = useState(false)
   const [prestamoAEditar, setPrestamoAEditar] = useState(null)
   const [mostrarAyudaICS, setMostrarAyudaICS] = useState(false)
@@ -235,7 +240,7 @@ function App() {
           const perfil = await obtenerCrearPerfilUsuario(firebaseUser)
           
           if (firebaseUser.email.toLowerCase() === 'josecarlosdominguezdiaz3@gmail.com' && !sessionStorage.getItem('temp_alert_shown')) {
-            alert('Aviso: Tienes acceso temporal de 1 semana a la plataforma como administrador.');
+            appAlert('Tienes acceso temporal de 1 semana a la plataforma como administrador.', 'Acceso temporal');
             sessionStorage.setItem('temp_alert_shown', 'true');
           }
 
@@ -474,11 +479,13 @@ function App() {
         </div>
       )}
 
-      <main className="app-main">
+      <main className={`app-main ${vista === 'soporte' ? 'app-main--wide' : ''}`}>
 
         <ViewSelector
           usuario={usuario}
           onPedirEquipo={() => { setPrestamoAEditar(null); setMostrarPrestamoModal(true) }}
+          onAbrirSolicitudSoporte={() => setMostrarSolicitudSoporte(true)}
+          onAbrirQuejaSoporte={() => setMostrarQuejaSoporte(true)}
           onMiHorario={() => {
             const p = usuario?.preferencias
             if (p?.carrera) setCarreraFiltro(p.carrera)
@@ -700,7 +707,17 @@ function App() {
           } />
           <Route path="/print" element={
             esSoporte
-              ? <PrintPage horarios={horariosDinamicos} salones={opcionesFiltros.salones} onVolver={() => navigate('/tabla')} />
+              ? (
+                <Suspense fallback={<div className="app-loading" style={{ minHeight: '300px' }}><div className="app-loading__spinner" /><p>Cargando centro de impresión...</p></div>}>
+                  <PrintPage
+                    horariosNormal={horariosNormalFuente}
+                    horariosMixto={horariosMixtoFuente}
+                    planInicial={planModalidad}
+                    systemConfig={systemConfig}
+                    onVolver={() => navigate('/tabla')}
+                  />
+                </Suspense>
+              )
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/conflictos" element={
@@ -758,6 +775,23 @@ function App() {
       </main>
 
       <NotificationCenter />
+      <AppDialog />
+
+      {mostrarSolicitudSoporte && (
+        <SolicitudSoporteModal
+          usuario={usuario}
+          horarios={horariosDinamicos}
+          onClose={() => setMostrarSolicitudSoporte(false)}
+        />
+      )}
+
+      {mostrarQuejaSoporte && (
+        <QuejaSugerenciaModal
+          usuario={usuario}
+          horarios={horariosDinamicos}
+          onClose={() => setMostrarQuejaSoporte(false)}
+        />
+      )}
 
       {mostrarSolicitud && (
         <SolicitudEquipoModal

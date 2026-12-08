@@ -102,7 +102,8 @@ service cloud.firestore {
     }
 
     match /soporte_tickets/{doc} {
-      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow create: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio', 'docente', 'administrativo']);
     }
 
     match /soporte_laboratorios/{doc} {
@@ -116,11 +117,16 @@ service cloud.firestore {
     }
 
     match /soporte_quejas/{doc} {
-      allow read, create, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow create: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio', 'docente', 'administrativo']);
       allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
 
     match /soporte_eventos/{doc} {
+      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+    }
+
+    match /soporte_bitacoras/{doc} {
       allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
     }
   }

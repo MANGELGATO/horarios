@@ -3,6 +3,7 @@
    Inspirado en moderncss.dev (paleta espectral + tipografía Kanit / Baloo 2)
 ════════════════════════════════════════ */
 :root {
+  color-scheme: light;
   /* Espectro cromático ModernCSS (versión accesible modo claro) */
   --mc-primary:         #7e3fb8;
   --mc-on-primary:      #ffffff;
@@ -58,32 +59,38 @@
 }
 
 :root.dark-mode {
-  /* Paleta exacta ModernCSS.dev (dark-first charcoal + neón pastel) */
+  color-scheme: dark;
+  /* Paleta ModernCSS.dev refinada (elevación oscura real + neón pastel legible) */
   --mc-primary:         #ab79d6;
-  --mc-on-primary:      #351d4a;
+  --mc-on-primary:      #ffffff;
   --mc-secondary:       #d367c1;
   --mc-blue:            #00bbcb;
   --mc-green:           #62cb5c;
   --mc-yellow:          #dedf40;
   --mc-danger:          #fb7185;
 
-  --color-bg:           #27272c;
-  --color-surface:      #1e1c22;
-  --color-surface-2:    #23212a;
-  --color-border:       rgba(197, 197, 206, 0.15);
-  --color-text:         #ffffff;
-  --color-text-muted:   #c5c5ce;
-  --color-text-faint:   #8e8e9c;
+  --color-bg:           #131318;
+  --color-surface:      #1b1b23;
+  --color-surface-2:    #242430;
+  --color-border:       rgba(255, 255, 255, 0.11);
+  --color-text:         #f4f4f8;
+  --color-text-muted:   #a6a6bc;
+  --color-text-faint:   #76768c;
   --color-primary:      var(--mc-primary);
-  --color-primary-soft: rgba(171, 121, 214, 0.16);
-  --color-matutino:     rgba(0, 187, 203, 0.15);
-  --color-matutino-txt: #00bbcb;
-  --color-vespertino:   rgba(211, 103, 193, 0.16);
-  --color-vespertino-txt:#d367c1;
+  --color-primary-soft: rgba(171, 121, 214, 0.18);
+  --color-matutino:     rgba(0, 187, 203, 0.16);
+  --color-matutino-txt: #22d3ee;
+  --color-vespertino:   rgba(211, 103, 193, 0.18);
+  --color-vespertino-txt:#e879f9;
 
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.38);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.62);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.62);
+}
+
+:root.dark-mode select option {
+  background-color: #1b1b23;
+  color: #f4f4f8;
 }
 
 /* ════════════════════════════════════════
@@ -126,6 +133,19 @@ img, svg { display: block; }
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+}
+
+.app-main--wide {
+  width: 90%;
+  max-width: 1920px;
+  padding: var(--space-4) var(--space-3);
+}
+
+@media (max-width: 960px) {
+  .app-main--wide {
+    width: 100%;
+    padding: var(--space-4) var(--space-3);
+  }
 }
 
 /* ════════════════════════════════════════

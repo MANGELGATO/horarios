@@ -60,6 +60,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
   const [mantenimiento, setMantenimiento] = useState([]);
   const [quejas, setQuejas] = useState([]);
   const [eventos, setEventos] = useState([]);
+  const [bitacoras, setBitacoras] = useState([]);
   const [prestamosActivos, setPrestamosActivos] = useState(0);
   const [bitacoraTotal, setBitacoraTotal] = useState(0);
 
@@ -140,6 +141,19 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
         },
         handleFallback('eventos', setEventos, initialEventos)
       ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.bitacoras,
+        (items) => {
+          setBitacoras(
+            [...items].sort((a, b) =>
+              (b.fecha || '').localeCompare(a.fecha || '') ||
+              (a.horaInicio || '').localeCompare(b.horaInicio || '')
+            )
+          );
+          markLoaded();
+        },
+        handleFallback('bitacoras', setBitacoras, [])
+      ),
     ];
 
     // Métricas cruzadas desde horarios (préstamos activos y bitácoras)
@@ -172,23 +186,71 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
     };
   }, [esSoporte]);
 
-  // ── CRUD Tareas (Asignaciones) ──
+function taskStatusToTicket(estatus = 'Pendiente') {
+  const s = String(estatus).toLowerCase();
+  if (s === 'concluido') return 'DONE';
+  if (s === 'en proceso') return 'IN_PROGRESS';
+  return 'TODO';
+}
+
+function ticketStatusToTask(status = 'TODO') {
+  if (status === 'DONE') return 'Concluido';
+  if (status === 'IN_PROGRESS') return 'En proceso';
+  return 'Pendiente';
+}
+
+// ── CRUD Tareas (Asignaciones) con sincronización bidireccional a Tickets ──
   const crearTarea = useCallback(
     async (nuevaTarea) => {
       const nextFolio = tasks.reduce((max, t) => Math.max(max, Number(t.folio) || 0), 0) + 1;
+      const nextTicketFolio = tickets.reduce((max, t) => Math.max(max, Number(t.folio) || 0), 0) + 1;
+      const nowMs = Date.now();
       const payload = {
         ...nuevaTarea,
         folio: nextFolio,
+        origen: nuevaTarea.origen || 'asignacion',
         creadoPor: usuario?.nombre || usuario?.email || 'Soporte',
         creadoPorEmail: usuario?.email || '',
-        createdAtMs: Date.now(),
+        createdAtMs: nowMs,
       };
+
+      const syncedTicketBase = {
+        folio: nextTicketFolio,
+        title: payload.descripcion || `Tarea en ${payload.aula || 'Soporte'}`,
+        aula: payload.aula || '',
+        description:
+          payload.observaciones && payload.observaciones !== 'Asignación nueva'
+            ? payload.observaciones
+            : `Asignación (${payload.categoria || 'General'}) · Entrega: ${payload.entrega || 'Por definir'}`,
+        category: payload.categoria || 'General',
+        assignee: payload.laboratorista && payload.laboratorista !== 'Sin asignar' ? payload.laboratorista : '',
+        status: taskStatusToTicket(payload.estatus),
+        prioridad: payload.prioridad || 'Media',
+        origen: 'asignacion',
+        reportadoPor: payload.creadoPor,
+        createdAtMs: nowMs,
+      };
+
       if (modoLocal) {
-        const next = [{ id: `local-tarea-${Date.now()}`, ...payload }, ...tasks];
-        setTasks(next);
-        writeLocalFallback('tareas', next);
+        const taskId = `local-tarea-${nowMs}`;
+        const ticketId = `local-ticket-${nowMs + 1}`;
+        const nextTasks = [{ id: taskId, ...payload, linkedTicketId: ticketId }, ...tasks];
+        const nextTickets = [{ id: ticketId, ...syncedTicketBase, linkedTaskId: taskId }, ...tickets];
+        setTasks(nextTasks);
+        setTickets(nextTickets);
+        writeLocalFallback('tareas', nextTasks);
+        writeLocalFallback('tickets', nextTickets);
       } else {
-        await addSoporteDoc(SOPORTE_COLLECTIONS.tareas, payload);
+        const taskId = await addSoporteDoc(SOPORTE_COLLECTIONS.tareas, payload);
+        try {
+          const ticketId = await addSoporteDoc(SOPORTE_COLLECTIONS.tickets, {
+            ...syncedTicketBase,
+            linkedTaskId: taskId,
+          });
+          await updateSoporteDoc(SOPORTE_COLLECTIONS.tareas, taskId, { linkedTicketId: ticketId });
+        } catch (err) {
+          console.warn('[Soporte] No se pudo vincular ticket espejo:', err);
+        }
       }
       window.dispatchEvent(
         new CustomEvent('soporte-notification', {
@@ -196,52 +258,124 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
         })
       );
     },
-    [tasks, modoLocal, usuario]
+    [tasks, tickets, modoLocal, usuario]
   );
 
   const actualizarTarea = useCallback(
     async (id, cambios) => {
+      const taskActual = tasks.find((t) => t.id === id);
+      const linkedTicket = tickets.find(
+        (tk) => (taskActual?.linkedTicketId && tk.id === taskActual.linkedTicketId) || tk.linkedTaskId === id
+      );
+
+      const cambiosTicket = {};
+      if (cambios.estatus !== undefined) cambiosTicket.status = taskStatusToTicket(cambios.estatus);
+      if (cambios.laboratorista !== undefined) {
+        cambiosTicket.assignee = cambios.laboratorista === 'Sin asignar' ? '' : cambios.laboratorista;
+      }
+      if (cambios.aula !== undefined) cambiosTicket.aula = cambios.aula;
+      if (cambios.descripcion !== undefined) cambiosTicket.title = cambios.descripcion;
+      if (cambios.queSeRealizo !== undefined) cambiosTicket.queSeRealizo = cambios.queSeRealizo;
+
       if (modoLocal) {
         const next = tasks.map((t) => (t.id === id ? { ...t, ...cambios } : t));
         setTasks(next);
         writeLocalFallback('tareas', next);
+        if (linkedTicket && Object.keys(cambiosTicket).length > 0) {
+          const nextTk = tickets.map((tk) => (tk.id === linkedTicket.id ? { ...tk, ...cambiosTicket } : tk));
+          setTickets(nextTk);
+          writeLocalFallback('tickets', nextTk);
+        }
       } else {
         await updateSoporteDoc(SOPORTE_COLLECTIONS.tareas, id, cambios);
+        if (linkedTicket && Object.keys(cambiosTicket).length > 0) {
+          updateSoporteDoc(SOPORTE_COLLECTIONS.tickets, linkedTicket.id, cambiosTicket).catch(() => {});
+        }
       }
     },
-    [tasks, modoLocal]
+    [tasks, tickets, modoLocal]
   );
 
   const eliminarTarea = useCallback(
     async (id) => {
+      const taskActual = tasks.find((t) => t.id === id);
+      const linkedTicket = tickets.find(
+        (tk) => (taskActual?.linkedTicketId && tk.id === taskActual.linkedTicketId) || tk.linkedTaskId === id
+      );
       if (modoLocal) {
         const next = tasks.filter((t) => t.id !== id);
         setTasks(next);
         writeLocalFallback('tareas', next);
+        if (linkedTicket) {
+          const nextTk = tickets.filter((tk) => tk.id !== linkedTicket.id);
+          setTickets(nextTk);
+          writeLocalFallback('tickets', nextTk);
+        }
       } else {
         await deleteSoporteDoc(SOPORTE_COLLECTIONS.tareas, id);
+        if (linkedTicket) {
+          deleteSoporteDoc(SOPORTE_COLLECTIONS.tickets, linkedTicket.id).catch(() => {});
+        }
       }
     },
-    [tasks, modoLocal]
+    [tasks, tickets, modoLocal]
   );
 
-  // ── CRUD Tickets (Fallas Kanban) ──
+  // ── CRUD Tickets (Fallas Kanban) con sincronización bidireccional a Asignaciones ──
   const crearTicket = useCallback(
     async (nuevoTicket) => {
       const nextFolio = tickets.reduce((max, t) => Math.max(max, Number(t.folio) || 0), 0) + 1;
+      const nextTaskFolio = tasks.reduce((max, t) => Math.max(max, Number(t.folio) || 0), 0) + 1;
+      const nowMs = Date.now();
+      const fechaHoy = new Date().toLocaleDateString('es-MX');
       const payload = {
         ...nuevoTicket,
         folio: nextFolio,
+        fecha: nuevoTicket.fecha || fechaHoy,
         status: nuevoTicket.status || 'TODO',
-        reportadoPor: usuario?.nombre || usuario?.email || 'Soporte',
-        createdAtMs: Date.now(),
+        origen: nuevoTicket.origen || 'ticket',
+        reportadoPor: nuevoTicket.reportadoPor || usuario?.nombre || usuario?.email || 'Soporte',
+        createdAtMs: nowMs,
       };
+
+      const syncedTaskBase = {
+        folio: nextTaskFolio,
+        fecha: payload.fecha,
+        aula: payload.aula || 'Por definir',
+        laboratorista: payload.assignee || 'Sin asignar',
+        correo: usuario?.email || '',
+        categoria: payload.category || 'General',
+        descripcion: payload.title,
+        prioridad: payload.prioridad || 'Media',
+        entrega: 'Ticket Kanban',
+        estatus: ticketStatusToTask(payload.status),
+        observaciones: payload.description || '',
+        queSeRealizo: '',
+        origen: payload.origen,
+        creadoPor: payload.reportadoPor,
+        createdAtMs: nowMs,
+      };
+
       if (modoLocal) {
-        const next = [{ id: `local-ticket-${Date.now()}`, ...payload }, ...tickets];
-        setTickets(next);
-        writeLocalFallback('tickets', next);
+        const ticketId = `local-ticket-${nowMs}`;
+        const taskId = `local-tarea-${nowMs + 1}`;
+        const nextTickets = [{ id: ticketId, ...payload, linkedTaskId: taskId }, ...tickets];
+        const nextTasks = [{ id: taskId, ...syncedTaskBase, linkedTicketId: ticketId }, ...tasks];
+        setTickets(nextTickets);
+        setTasks(nextTasks);
+        writeLocalFallback('tickets', nextTickets);
+        writeLocalFallback('tareas', nextTasks);
       } else {
-        await addSoporteDoc(SOPORTE_COLLECTIONS.tickets, payload);
+        const ticketId = await addSoporteDoc(SOPORTE_COLLECTIONS.tickets, payload);
+        try {
+          const taskId = await addSoporteDoc(SOPORTE_COLLECTIONS.tareas, {
+            ...syncedTaskBase,
+            linkedTicketId: ticketId,
+          });
+          await updateSoporteDoc(SOPORTE_COLLECTIONS.tickets, ticketId, { linkedTaskId: taskId });
+        } catch (err) {
+          console.warn('[Soporte] No se pudo vincular tarea espejo:', err);
+        }
       }
       window.dispatchEvent(
         new CustomEvent('soporte-notification', {
@@ -249,33 +383,67 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
         })
       );
     },
-    [tickets, modoLocal, usuario]
+    [tickets, tasks, modoLocal, usuario]
   );
 
   const actualizarTicket = useCallback(
     async (id, cambios) => {
+      const ticketActual = tickets.find((tk) => tk.id === id);
+      const linkedTask = tasks.find(
+        (t) => (ticketActual?.linkedTaskId && t.id === ticketActual.linkedTaskId) || t.linkedTicketId === id
+      );
+
+      const cambiosTask = {};
+      if (cambios.status !== undefined) cambiosTask.estatus = ticketStatusToTask(cambios.status);
+      if (cambios.assignee !== undefined) {
+        cambiosTask.laboratorista = cambios.assignee || 'Sin asignar';
+      }
+      if (cambios.aula !== undefined) cambiosTask.aula = cambios.aula;
+      if (cambios.title !== undefined) cambiosTask.descripcion = cambios.title;
+      if (cambios.queSeRealizo !== undefined) cambiosTask.queSeRealizo = cambios.queSeRealizo;
+
       if (modoLocal) {
         const next = tickets.map((t) => (t.id === id ? { ...t, ...cambios } : t));
         setTickets(next);
         writeLocalFallback('tickets', next);
+        if (linkedTask && Object.keys(cambiosTask).length > 0) {
+          const nextTasks = tasks.map((t) => (t.id === linkedTask.id ? { ...t, ...cambiosTask } : t));
+          setTasks(nextTasks);
+          writeLocalFallback('tareas', nextTasks);
+        }
       } else {
         await updateSoporteDoc(SOPORTE_COLLECTIONS.tickets, id, cambios);
+        if (linkedTask && Object.keys(cambiosTask).length > 0) {
+          updateSoporteDoc(SOPORTE_COLLECTIONS.tareas, linkedTask.id, cambiosTask).catch(() => {});
+        }
       }
     },
-    [tickets, modoLocal]
+    [tickets, tasks, modoLocal]
   );
 
   const eliminarTicket = useCallback(
     async (id) => {
+      const ticketActual = tickets.find((tk) => tk.id === id);
+      const linkedTask = tasks.find(
+        (t) => (ticketActual?.linkedTaskId && t.id === ticketActual.linkedTaskId) || t.linkedTicketId === id
+      );
       if (modoLocal) {
         const next = tickets.filter((t) => t.id !== id);
         setTickets(next);
         writeLocalFallback('tickets', next);
+        if (linkedTask) {
+          const nextTasks = tasks.filter((t) => t.id !== linkedTask.id);
+          setTasks(nextTasks);
+          writeLocalFallback('tareas', nextTasks);
+        }
       } else {
         await deleteSoporteDoc(SOPORTE_COLLECTIONS.tickets, id);
+        if (linkedTask && esAdminSoporte) {
+          deleteSoporteDoc(SOPORTE_COLLECTIONS.tareas, linkedTask.id).catch(() => {});
+        }
       }
     },
-    [tickets, modoLocal]
+    [tickets, tasks, modoLocal, esAdminSoporte]
   );
 
   // ── CRUD Laboratorios ──
@@ -444,6 +612,43 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
     [eventos, modoLocal]
   );
 
+  // ── CRUD Bitácoras de Laboratorio (Captura y Estadísticas) ──
+  const guardarBitacora = useCallback(
+    async (registro) => {
+      const docId = registro.id || `bit-manual-${Date.now()}`;
+      const payload = {
+        ...registro,
+        id: docId,
+        capturadoPor: usuario?.nombre || usuario?.email || 'Soporte',
+        updatedAtMs: Date.now(),
+      };
+      if (modoLocal) {
+        const exists = bitacoras.some((b) => b.id === docId);
+        const next = exists
+          ? bitacoras.map((b) => (b.id === docId ? payload : b))
+          : [payload, ...bitacoras];
+        setBitacoras(next);
+        writeLocalFallback('bitacoras', next);
+      } else {
+        await setSoporteDoc(SOPORTE_COLLECTIONS.bitacoras, docId, payload);
+      }
+    },
+    [bitacoras, modoLocal, usuario]
+  );
+
+  const eliminarBitacora = useCallback(
+    async (id) => {
+      if (modoLocal) {
+        const next = bitacoras.filter((b) => b.id !== id);
+        setBitacoras(next);
+        writeLocalFallback('bitacoras', next);
+      } else {
+        await deleteSoporteDoc(SOPORTE_COLLECTIONS.bitacoras, id);
+      }
+    },
+    [bitacoras, modoLocal]
+  );
+
   const cargarDatosIniciales = useCallback(async () => {
     if (seeding) return;
     setSeeding(true);
@@ -520,6 +725,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       mantenimiento,
       quejas,
       eventos,
+      bitacoras,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -541,6 +747,8 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       crearEvento,
       actualizarEvento,
       eliminarEvento,
+      guardarBitacora,
+      eliminarBitacora,
       cargarDatosIniciales,
     }),
     [
@@ -559,6 +767,7 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       mantenimiento,
       quejas,
       eventos,
+      bitacoras,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -580,6 +789,8 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
       crearEvento,
       actualizarEvento,
       eliminarEvento,
+      guardarBitacora,
+      eliminarBitacora,
       cargarDatosIniciales,
     ]
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, X, Zap, MoveRight, Clock, QrCode, Monitor, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
@@ -6,6 +6,20 @@ import { getEstadoSalonEnHorarios } from '../utils/horariosSync';
 import { obtenerSiguienteTecnicoEquitativo } from '../data/seedData';
 import QrPcScanner from '../components/QrPcScanner';
 import { toast } from '../components/Toast';
+import { appConfirm } from '../../../utils/dialog';
+
+const taskStatusToTicket = (estatus = 'Pendiente') => {
+  const s = String(estatus).toLowerCase();
+  if (s === 'concluido') return 'DONE';
+  if (s === 'en proceso') return 'IN_PROGRESS';
+  return 'TODO';
+};
+
+const ticketStatusToTask = (status = 'TODO') => {
+  if (status === 'DONE') return 'Concluido';
+  if (status === 'IN_PROGRESS') return 'En proceso';
+  return 'Pendiente';
+};
 
 const FALLAS_RAPIDAS_PC = [
   { label: 'No enciende', category: 'Hardware' },
@@ -18,6 +32,8 @@ const FALLAS_RAPIDAS_PC = [
 
 export default function Tickets() {
   const {
+    esAdminSoporte,
+    tasks,
     tickets,
     labs,
     horariosDinamicos,
@@ -27,6 +43,8 @@ export default function Tickets() {
     crearTicket,
     actualizarTicket,
     eliminarTicket,
+    actualizarTarea,
+    eliminarTarea,
     guardarLab,
   } = useSoporte();
 
@@ -127,6 +145,35 @@ export default function Tickets() {
     descInputRef.current?.focus();
   };
 
+  // Unifica tickets + tareas asignadas que aún no tengan ticket espejo
+  const ticketsUnificados = useMemo(() => {
+    const ticketIds = new Set(tickets.map((tk) => tk.id));
+    const linkedTaskIds = new Set(tickets.map((tk) => tk.linkedTaskId).filter(Boolean));
+
+    const fromTickets = tickets.map((tk) => ({
+      ...tk,
+      _source: 'ticket',
+    }));
+
+    const fromUnlinkedTasks = tasks
+      .filter((t) => !linkedTaskIds.has(t.id) && !(t.linkedTicketId && ticketIds.has(t.linkedTicketId)))
+      .map((t) => ({
+        id: `task-${t.id}`,
+        _taskId: t.id,
+        _source: 'tarea',
+        folio: t.folio,
+        title: t.descripcion || `Tarea #${t.folio || ''}`,
+        description: t.observaciones || t.queSeRealizo || `Entrega: ${t.entrega || 'Por definir'}`,
+        aula: t.aula || '',
+        category: t.categoria || 'General',
+        assignee: t.laboratorista === 'Sin asignar' ? '' : (t.laboratorista || ''),
+        status: taskStatusToTicket(t.estatus),
+        origen: 'asignacion',
+      }));
+
+    return [...fromTickets, ...fromUnlinkedTasks];
+  }, [tickets, tasks]);
+
   const handleDragStart = (e, ticket) => {
     setDraggedTicket(ticket);
     e.dataTransfer.effectAllowed = 'move';
@@ -142,7 +189,11 @@ export default function Tickets() {
     if (!draggedTicket) return;
     if (draggedTicket.status !== status) {
       try {
-        await actualizarTicket(draggedTicket.id, { status });
+        if (draggedTicket._source === 'tarea') {
+          await actualizarTarea(draggedTicket._taskId, { estatus: ticketStatusToTask(status) });
+        } else {
+          await actualizarTicket(draggedTicket.id, { status });
+        }
       } catch {
         toast('Error al mover el ticket', 'error');
       }
@@ -151,7 +202,7 @@ export default function Tickets() {
   };
 
   const autoAssignAll = async () => {
-    const sinAsignar = tickets.filter((t) => !t.assignee && t.status !== 'DONE');
+    const sinAsignar = ticketsUnificados.filter((t) => !t.assignee && t.status !== 'DONE');
     if (sinAsignar.length === 0) {
       toast('Todos los tickets activos ya tienen responsable', 'info');
       return;
@@ -159,12 +210,16 @@ export default function Tickets() {
     try {
       const cargaLote = {};
       const asignaciones = sinAsignar.map((t) => {
-        const elegido = obtenerSiguienteTecnicoEquitativo(equipoSoporte, tickets, cargaLote);
+        const elegido = obtenerSiguienteTecnicoEquitativo(equipoSoporte, ticketsUnificados, cargaLote);
         cargaLote[elegido] = (cargaLote[elegido] || 0) + 1;
         return { ticket: t, assignee: elegido };
       });
       await Promise.all(
-        asignaciones.map(({ ticket, assignee }) => actualizarTicket(ticket.id, { assignee }))
+        asignaciones.map(({ ticket, assignee }) =>
+          ticket._source === 'tarea'
+            ? actualizarTarea(ticket._taskId, { laboratorista: assignee })
+            : actualizarTicket(ticket.id, { assignee })
+        )
       );
       toast(`${sinAsignar.length} ticket(s) repartidos equitativamente (habilidad General)`, 'success');
     } catch {
@@ -173,9 +228,13 @@ export default function Tickets() {
   };
 
   const handleAutoAssignSingle = async (ticket) => {
-    const suggested = obtenerSiguienteTecnicoEquitativo(equipoSoporte, tickets);
+    const suggested = obtenerSiguienteTecnicoEquitativo(equipoSoporte, ticketsUnificados);
     try {
-      await actualizarTicket(ticket.id, { assignee: suggested });
+      if (ticket._source === 'tarea') {
+        await actualizarTarea(ticket._taskId, { laboratorista: suggested });
+      } else {
+        await actualizarTicket(ticket.id, { assignee: suggested });
+      }
       toast(`Asignado equitativamente a ${suggested} (menor carga)`, 'success');
     } catch {
       toast('Error al asignar ticket', 'error');
@@ -242,26 +301,41 @@ export default function Tickets() {
     }
   };
 
-  const handleDeleteTicket = async (id) => {
+  const handleDeleteTicket = async (ticket) => {
+    const ok = await appConfirm({
+      title: ticket._source === 'tarea' ? 'Eliminar asignación' : 'Eliminar ticket',
+      message: `¿Seguro que deseas eliminar "${ticket.title}"?`,
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
-      await eliminarTicket(id);
-      toast('Ticket eliminado', 'info');
+      if (ticket._source === 'tarea') {
+        await eliminarTarea(ticket._taskId);
+      } else {
+        await eliminarTicket(ticket.id);
+      }
+      toast('Registro eliminado', 'info');
     } catch {
-      toast('No se pudo eliminar el ticket', 'error');
+      toast('No se pudo eliminar el registro', 'error');
     }
   };
 
   const handleAdvance = async (ticket) => {
     const nextStatus = ticket.status === 'TODO' ? 'IN_PROGRESS' : 'DONE';
     try {
-      await actualizarTicket(ticket.id, { status: nextStatus });
+      if (ticket._source === 'tarea') {
+        await actualizarTarea(ticket._taskId, { estatus: ticketStatusToTask(nextStatus) });
+      } else {
+        await actualizarTicket(ticket.id, { status: nextStatus });
+      }
     } catch {
       toast('Error al avanzar el ticket', 'error');
     }
   };
 
   const renderColumn = (status, title) => {
-    const columnTickets = tickets.filter((t) => t.status === status);
+    const columnTickets = ticketsUnificados.filter((t) => t.status === status);
 
     return (
       <div
@@ -292,20 +366,28 @@ export default function Tickets() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <span className="ticket-category">{ticket.category}</span>
                     {ticket.aula && <span className="ticket-aula-chip">{ticket.aula}</span>}
+                    {ticket.origen === 'docente' && (
+                      <span className="ticket-origin-chip ticket-origin-chip--docente">Docente</span>
+                    )}
+                    {ticket.origen === 'asignacion' && (
+                      <span className="ticket-origin-chip ticket-origin-chip--asig">Asignación</span>
+                    )}
                     {ticket.pcEtiqueta && (
                       <span className="ticket-pc-chip" title={ticket.pcQrNumero || ticket.pcEtiqueta}>
                         <Monitor size={11} /> {ticket.pcEtiqueta}
                       </span>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => handleDeleteTicket(ticket.id)}
-                    title="Eliminar ticket"
-                  >
-                    <X size={14} />
-                  </button>
+                  {(ticket._source !== 'tarea' || esAdminSoporte) && (
+                    <button
+                      type="button"
+                      className="btn-close"
+                      onClick={() => handleDeleteTicket(ticket)}
+                      title="Eliminar"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
 
                 <h4 className="ticket-title">{ticket.title}</h4>

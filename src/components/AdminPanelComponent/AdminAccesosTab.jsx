@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Ban,
 } from 'lucide-react'
+import { appConfirm } from '../../utils/dialog'
 
 const ROLE_SECTIONS = [
   {
@@ -436,7 +437,13 @@ export default function AdminAccesosTab({
                         className="admin-btn admin-btn--eliminar"
                         title="Quitar de lista blanca"
                         onClick={async () => {
-                          if (window.confirm(`¿Eliminar ${item.email} de la lista blanca?`)) {
+                          const ok = await appConfirm({
+                            title: 'Quitar de lista blanca',
+                            message: `¿Eliminar ${item.email} de la lista blanca?`,
+                            confirmText: 'Sí, eliminar',
+                            variant: 'danger',
+                          })
+                          if (ok) {
                             await onEliminarCorreoAutorizado(item.email)
                             mostrarMensaje('Correo removido de la lista blanca')
                           }

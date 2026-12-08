@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Trash2, Printer } from 'lucide-react'
 import { db, eliminarRegistroBitacora, LABORATORIOS } from '../../firebase'
+import { appConfirm } from '../../utils/dialog'
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore'
 import BitacoraForm from './BitacoraForm'
 import './BitacoraLab.css'
@@ -160,7 +161,13 @@ function BitacoraLab({ usuario, clasePrellenada, onLimpiarPrellenado }) {
                       {esAdmin && (
                         <td>
                           <button className="bl-btn-del" title="Eliminar registro" onClick={async () => {
-                            if (confirm('¿Eliminar este registro?')) {
+                            const ok = await appConfirm({
+                              title: 'Eliminar registro de bitácora',
+                              message: '¿Eliminar este registro permanentemente?',
+                              confirmText: 'Sí, eliminar',
+                              variant: 'danger',
+                            })
+                            if (ok) {
                               await eliminarRegistroBitacora(r.id)
                             }
                           }}><Trash2 size={15} /></button>

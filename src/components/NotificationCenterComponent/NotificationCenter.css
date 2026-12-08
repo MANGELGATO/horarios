@@ -32,8 +32,8 @@
 }
 
 .dark-mode .mc-notif {
-  background: rgba(34, 33, 40, 0.94);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  background: rgba(27, 27, 35, 0.96);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
 }
 
 .mc-notif--clickable {

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { collection, deleteDoc, doc, onSnapshot, query } from 'firebase/firestore'
 import { db, slugify } from '../../firebase'
+import { notificarApp } from '../../utils/notifications'
 import './MisPrestamos.css'
 
 function normalizarTipo(p) {
@@ -38,11 +39,9 @@ export default function MisPrestamos({ usuario, onNuevoPrestamo, onEditarPrestam
   const [busqueda, setBusqueda] = useState('')
   const [confirmandoId, setConfirmandoId] = useState(null)
   const [anulandoId, setAnulandoId] = useState(null)
-  const [toast, setToast] = useState('')
 
-  const mostrarAviso = (msg) => {
-    setToast(msg)
-    setTimeout(() => setToast(''), 3200)
+  const mostrarAviso = (msg, type = 'success') => {
+    notificarApp('Mis Préstamos', msg, type)
   }
 
   useEffect(() => {
@@ -124,10 +123,10 @@ export default function MisPrestamos({ usuario, onNuevoPrestamo, onEditarPrestam
     try {
       await deleteDoc(doc(db, 'prestamos_proyectores', prestamo.id))
       setConfirmandoId(null)
-      mostrarAviso(`Préstamo de "${prestamo.material}" anulado correctamente`)
+      mostrarAviso(`Préstamo de "${prestamo.material}" anulado correctamente`, 'info')
     } catch (error) {
       console.error('Error al anular préstamo:', error)
-      mostrarAviso('No se pudo anular este préstamo. Verifica permisos o contacta a Soporte.')
+      mostrarAviso('No se pudo anular este préstamo. Verifica permisos o contacta a Soporte.', 'error')
     } finally {
       setAnulandoId(null)
     }
@@ -135,8 +134,6 @@ export default function MisPrestamos({ usuario, onNuevoPrestamo, onEditarPrestam
 
   return (
     <section className="mp-container">
-      {toast && <div className="mp-toast" role="status">{toast}</div>}
-
       {/* ── HERO ── */}
       <header className="mp-hero">
         <div className="mp-hero__left">

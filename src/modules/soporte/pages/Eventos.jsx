@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
 import { toast } from '../components/Toast';
+import { appConfirm } from '../../../utils/dialog';
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -222,7 +223,13 @@ export default function Eventos() {
   };
 
   const handleEliminar = async (ev) => {
-    if (!window.confirm(`¿Eliminar el evento "${ev.titulo}"?`)) return;
+    const ok = await appConfirm({
+      title: 'Eliminar evento',
+      message: `¿Eliminar el evento "${ev.titulo}" del calendario mensual?`,
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await eliminarEvento(ev.id);
       toast('Evento eliminado', 'info');

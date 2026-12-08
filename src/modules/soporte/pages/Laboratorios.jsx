@@ -30,6 +30,7 @@ import {
 import { useSoporte } from '../SoporteContext';
 import { getEstadoSalonEnHorarios } from '../utils/horariosSync';
 import { toast } from '../components/Toast';
+import { appConfirm } from '../../../utils/dialog';
 
 const PC_STATUSES = ['Operativa', 'Mantenimiento', 'Con falla', 'Fuera de servicio'];
 
@@ -299,7 +300,13 @@ export default function Laboratorios() {
   };
 
   const handleDeleteLab = async (lab) => {
-    if (!window.confirm(`¿Eliminar permanentemente "${lab.nombre}" y sus ${lab.pcs?.length || 0} PCs?`)) return;
+    const ok = await appConfirm({
+      title: 'Eliminar laboratorio',
+      message: `¿Eliminar permanentemente "${lab.nombre}" y sus ${lab.pcs?.length || 0} PCs?`,
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await eliminarLab(lab.id);
       setSelectedLabId(null);

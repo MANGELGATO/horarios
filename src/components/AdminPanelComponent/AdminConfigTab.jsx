@@ -14,6 +14,7 @@ const COLECCIONES_SALUD = [
   { key: 'soporte_tareas', label: 'Soporte · Tareas' },
   { key: 'soporte_tickets', label: 'Soporte · Tickets' },
   { key: 'soporte_eventos', label: 'Soporte · Eventos' },
+  { key: 'soporte_bitacoras', label: 'Soporte · Bitácoras' },
   { key: 'soporte_laboratorios', label: 'Soporte · Labs PC' },
   { key: 'soporte_mantenimiento', label: 'Soporte · Mant.' },
   { key: 'soporte_quejas', label: 'Soporte · Quejas' },

@@ -74,6 +74,40 @@
   background: linear-gradient(135deg, var(--color-primary), var(--mc-secondary));
 }
 
+.view-selector__btn--soporte-doc {
+  border-color: rgba(0, 187, 203, 0.45);
+  color: #008391;
+  background: rgba(0, 187, 203, 0.1);
+}
+
+.dark-mode .view-selector__btn--soporte-doc {
+  color: var(--mc-blue);
+  background: rgba(0, 187, 203, 0.14);
+}
+
+.view-selector__btn--soporte-doc:hover {
+  border-color: var(--mc-blue);
+  background: rgba(0, 187, 203, 0.22);
+  color: var(--mc-blue);
+}
+
+.view-selector__btn--queja-doc {
+  border-color: rgba(211, 103, 193, 0.45);
+  color: #a6298f;
+  background: rgba(211, 103, 193, 0.1);
+}
+
+.dark-mode .view-selector__btn--queja-doc {
+  color: var(--mc-secondary);
+  background: rgba(211, 103, 193, 0.14);
+}
+
+.view-selector__btn--queja-doc:hover {
+  border-color: var(--mc-secondary);
+  background: rgba(211, 103, 193, 0.22);
+  color: var(--mc-secondary);
+}
+
 @media (max-width: 600px) {
   .view-selector {
     padding: var(--space-2);

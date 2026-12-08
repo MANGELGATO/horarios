@@ -3,6 +3,7 @@ import { Send, AlertTriangle, Clock, CheckCircle, Trash2 } from 'lucide-react';
 import { useSoporte } from '../SoporteContext';
 import { getEstadoSalonEnHorarios } from '../utils/horariosSync';
 import { toast } from '../components/Toast';
+import { appConfirm } from '../../../utils/dialog';
 
 export default function Mantenimiento() {
   const {
@@ -62,7 +63,13 @@ export default function Mantenimiento() {
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`¿Eliminar el reporte "${item.reporte}"?`)) return;
+    const ok = await appConfirm({
+      title: 'Eliminar reporte de mantenimiento',
+      message: `¿Eliminar el reporte "${item.reporte}"?`,
+      confirmText: 'Sí, eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await eliminarMantenimiento(item.id);
       toast('Reporte eliminado', 'info');

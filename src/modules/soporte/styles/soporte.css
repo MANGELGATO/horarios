@@ -16,7 +16,7 @@
   --sp-bg-main: var(--color-bg);
   --sp-bg-surface: var(--color-surface);
   --sp-bg-hover: var(--color-surface-2);
-  --sp-bg-subtle: var(--color-bg);
+  --sp-bg-subtle: var(--color-surface-2);
 
   --sp-text-primary: var(--color-text);
   --sp-text-secondary: var(--color-text-muted);
@@ -63,7 +63,7 @@
 }
 
 .soporte-shell .soporte-sidebar {
-  width: 245px;
+  width: 215px;
   flex-shrink: 0;
   background-color: var(--sp-bg-surface);
   border-right: 1px solid var(--sp-border-color);
@@ -283,7 +283,7 @@
 
 .soporte-shell .soporte-main-content {
   flex: 1;
-  padding: 1.5rem;
+  padding: 1.15rem 1.25rem;
   overflow-x: hidden;
 }
 
@@ -346,13 +346,14 @@
 }
 
 .soporte-shell .btn-primary {
-  background-color: var(--sp-primary);
-  color: var(--sp-text-inverse);
+  background: linear-gradient(135deg, var(--mc-primary), var(--mc-secondary));
+  color: #ffffff;
+  border-color: transparent;
 }
 .soporte-shell .btn-primary:hover:not(:disabled) {
-  background-color: var(--sp-text-inverse);
-  color: var(--sp-primary);
-  border-color: var(--sp-primary);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  color: #ffffff;
 }
 
 .soporte-shell .btn-outline {
@@ -482,17 +483,33 @@
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   border: 1px solid var(--sp-border-color);
-  background: var(--sp-bg-surface);
+  background: var(--sp-bg-subtle);
   color: var(--sp-text-primary);
   font-size: 0.85rem;
   font-family: inherit;
-  transition: border-color 0.16s;
+  transition: border-color 0.16s, box-shadow 0.16s;
 }
 
 .soporte-shell .form-input:focus {
   outline: none;
   border-color: var(--sp-primary);
-  box-shadow: 0 0 0 2px rgba(0, 118, 60, 0.14);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+:root.dark-mode .soporte-shell .recharts-default-tooltip {
+  background-color: #1b1b23 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
+  color: #f4f4f8 !important;
+}
+
+:root.dark-mode .soporte-shell .recharts-tooltip-label,
+:root.dark-mode .soporte-shell .recharts-tooltip-item {
+  color: #f4f4f8 !important;
+}
+
+:root.dark-mode .soporte-shell .recharts-cartesian-axis-tick-value {
+  fill: #a6a6bc;
 }
 
 /* ── Dashboard KPIs ── */
@@ -2258,4 +2275,507 @@
   gap: 0.45rem;
   padding-top: 0.45rem;
   border-top: 1px solid var(--sp-border-color);
+}
+
+/* ── Etiquetas de origen sincronizado (Asignaciones <-> Tickets <-> Docentes) ── */
+.soporte-shell .sync-origin-pill {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+
+.soporte-shell .sync-origin-pill--ticket {
+  background: rgba(0, 187, 203, 0.16);
+  color: #008391;
+}
+
+.soporte-shell .sync-origin-pill--docente {
+  background: rgba(211, 103, 193, 0.18);
+  color: #b832a3;
+}
+
+.soporte-shell .sync-origin-pill--sincronizado {
+  background: rgba(171, 121, 214, 0.16);
+  color: var(--color-primary);
+}
+
+:root.dark-mode .soporte-shell .sync-origin-pill--ticket  { color: var(--mc-blue); }
+:root.dark-mode .soporte-shell .sync-origin-pill--docente { color: var(--mc-secondary); }
+
+.soporte-shell .ticket-origin-chip {
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+}
+
+.soporte-shell .ticket-origin-chip--docente {
+  background: #86198f;
+  color: #ffffff;
+}
+
+.soporte-shell .ticket-origin-chip--asig {
+  background: #0e7490;
+  color: #ffffff;
+}
+
+/* ═══════════════════════════════════════════════════════
+   BITÁCORAS DE LABORATORIOS (CAPTURA TIPO EXCEL + STATS)
+═══════════════════════════════════════════════════════ */
+.soporte-shell .bitacoras-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.soporte-shell .bit-subtabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--sp-bg-subtle);
+  border: 1px solid var(--sp-border-color);
+  flex-wrap: wrap;
+}
+
+.soporte-shell .bit-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--sp-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.soporte-shell .bit-subtab:hover {
+  color: var(--sp-text-primary);
+  background: var(--sp-bg-surface);
+}
+
+.soporte-shell .bit-subtab--active {
+  background: var(--color-primary);
+  color: var(--mc-on-primary);
+}
+
+.soporte-shell .bit-toolbar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.soporte-shell .bit-toolbar-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.soporte-shell .bit-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 140px;
+}
+
+.soporte-shell .bit-control--search {
+  flex: 1 1 200px;
+}
+
+.soporte-shell .bit-control label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sp-text-secondary);
+}
+
+.soporte-shell .bit-search-icon {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--sp-text-secondary);
+  pointer-events: none;
+}
+
+.soporte-shell .bit-toolbar-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.soporte-shell .bit-day-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--sp-border-color);
+}
+
+.soporte-shell .bit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--sp-bg-subtle);
+  color: var(--sp-text-secondary);
+  border: 1px solid var(--sp-border-color);
+}
+
+.soporte-shell .bit-pill strong {
+  color: var(--sp-text-primary);
+}
+
+.soporte-shell .bit-pill--green  { border-color: rgba(98, 203, 92, 0.45); background: rgba(98, 203, 92, 0.12); color: #24823f; }
+.soporte-shell .bit-pill--red    { border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); color: #dc2626; }
+.soporte-shell .bit-pill--blue   { border-color: rgba(0, 187, 203, 0.4); background: rgba(0, 187, 203, 0.12); color: #008391; }
+.soporte-shell .bit-pill--purple { border-color: rgba(171, 121, 214, 0.4); background: var(--color-primary-soft); color: var(--color-primary); }
+
+:root.dark-mode .soporte-shell .bit-pill--green { color: var(--mc-green); }
+:root.dark-mode .soporte-shell .bit-pill--red   { color: #fca5a5; }
+:root.dark-mode .soporte-shell .bit-pill--blue  { color: var(--mc-blue); }
+
+/* Tabla tipo Excel */
+.soporte-shell .bit-sheet-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.soporte-shell .bit-sheet-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.soporte-shell .bit-excel-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.soporte-shell .bit-excel-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--sp-bg-subtle);
+  color: var(--sp-text-secondary);
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.58rem 0.42rem;
+  border-bottom: 2px solid var(--sp-border-color);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.soporte-shell .bit-excel-table tbody td {
+  padding: 0.42rem 0.42rem;
+  border-bottom: 1px solid var(--sp-border-color);
+  color: var(--sp-text-primary);
+  vertical-align: middle;
+}
+
+.soporte-shell .bit-cell-wrap {
+  max-width: 195px;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.soporte-shell .bit-row--yes {
+  background: rgba(98, 203, 92, 0.07);
+}
+
+.soporte-shell .bit-row--no {
+  opacity: 0.55;
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.soporte-shell .bit-valid-group {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.soporte-shell .bit-valid-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.26rem 0.48rem;
+  border-radius: 6px;
+  border: 1px solid var(--sp-border-color);
+  background: var(--sp-bg-surface);
+  color: var(--sp-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.soporte-shell .bit-valid-btn--yes:hover,
+.soporte-shell .bit-valid-btn--yes.active {
+  background: rgba(98, 203, 92, 0.2);
+  border-color: var(--mc-green);
+  color: #24823f;
+}
+
+.soporte-shell .bit-valid-btn--no:hover,
+.soporte-shell .bit-valid-btn--no.active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: #ef4444;
+  color: #dc2626;
+}
+
+:root.dark-mode .soporte-shell .bit-valid-btn--yes:hover,
+:root.dark-mode .soporte-shell .bit-valid-btn--yes.active { color: var(--mc-green); }
+:root.dark-mode .soporte-shell .bit-valid-btn--no:hover,
+:root.dark-mode .soporte-shell .bit-valid-btn--no.active  { color: #fca5a5; }
+
+.soporte-shell .bit-cell-nowrap {
+  white-space: nowrap;
+}
+
+.soporte-shell .bit-cell-strong {
+  font-weight: 600;
+}
+
+.soporte-shell .bit-cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+  color: var(--sp-text-secondary);
+}
+
+.soporte-shell .bit-code-chip {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.14rem 0.45rem;
+  border-radius: 6px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.soporte-shell .bit-lab-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.16rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(0, 187, 203, 0.14);
+  color: #008391;
+}
+
+:root.dark-mode .soporte-shell .bit-lab-chip {
+  color: var(--mc-blue);
+}
+
+.soporte-shell .bit-turno-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+}
+
+.soporte-shell .bit-turno-tag.mat {
+  background: var(--color-matutino);
+  color: var(--color-matutino-txt);
+}
+
+.soporte-shell .bit-turno-tag.vesp {
+  background: var(--color-vespertino);
+  color: var(--color-vespertino-txt);
+}
+
+.soporte-shell .bit-cell-input {
+  width: 100%;
+  min-width: 110px;
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--sp-border-color);
+  background: var(--sp-bg-subtle);
+  color: var(--sp-text-primary);
+  font-size: 0.76rem;
+  outline: none;
+}
+
+.soporte-shell .bit-cell-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
+.soporte-shell .bit-cell-input--num {
+  width: 62px;
+  min-width: 62px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.soporte-shell .bit-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.soporte-shell .bit-saved-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mc-green);
+}
+
+.soporte-shell .bit-saved-dot--saving {
+  background: var(--mc-yellow);
+}
+
+.soporte-shell .bit-del-btn {
+  background: none;
+  border: none;
+  color: var(--sp-text-secondary);
+  cursor: pointer;
+  padding: 0.2rem;
+  border-radius: 5px;
+}
+
+.soporte-shell .bit-del-btn:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+/* ── Estadísticas de Bitácoras ── */
+.soporte-shell .bit-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.85rem;
+}
+
+.soporte-shell .bit-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-top: 3.5px solid var(--mc-primary);
+  padding: 1rem 1.15rem;
+}
+
+.soporte-shell .bit-kpi-card--blue   { border-top-color: var(--mc-blue); }
+.soporte-shell .bit-kpi-card--purple { border-top-color: var(--mc-primary); }
+.soporte-shell .bit-kpi-card--pink   { border-top-color: var(--mc-secondary); }
+.soporte-shell .bit-kpi-card--green  { border-top-color: var(--mc-green); }
+
+.soporte-shell .bit-kpi-card span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sp-text-secondary);
+}
+
+.soporte-shell .bit-kpi-card strong {
+  font-family: var(--brand-font-alt);
+  font-size: 1.65rem;
+  line-height: 1.15;
+  color: var(--sp-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.soporte-shell .bit-kpi-card small {
+  font-size: 0.72rem;
+  color: var(--sp-text-secondary);
+}
+
+.soporte-shell .bit-table-pills {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.soporte-shell .bit-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.soporte-shell .bit-stat-table-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.soporte-shell .bit-stat-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--sp-border-color);
+  background: var(--sp-bg-subtle);
+}
+
+.soporte-shell .bit-stat-table-head h4 {
+  margin: 0;
+  font-family: var(--brand-font-alt);
+  font-size: 0.94rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--sp-text-primary);
+}
+
+.soporte-shell .bit-stat-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.soporte-shell .bit-stat-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.soporte-shell .bit-stat-table-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.soporte-shell .bit-stat-table-card th,
+.soporte-shell .bit-stat-table-card td {
+  padding: 0.52rem 0.85rem;
+  border-bottom: 1px solid var(--sp-border-color);
+}
+
+.soporte-shell .bit-stat-table-card thead th {
+  position: sticky;
+  top: 0;
+  background: var(--sp-bg-surface);
+  font-size: 0.69rem;
+  text-transform: uppercase;
+  color: var(--sp-text-secondary);
+}
+
+.soporte-shell .bit-total-row td {
+  background: var(--sp-bg-subtle);
+  font-weight: 800;
+  color: var(--sp-text-primary);
+  border-top: 2px solid var(--sp-border-color);
+  border-bottom: none;
 }
