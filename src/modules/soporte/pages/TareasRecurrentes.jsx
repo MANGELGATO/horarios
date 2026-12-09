@@ -321,10 +321,11 @@ export default function TareasRecurrentes() {
   };
 
   const handleEliminarFoto = async (checkObj) => {
-    const ok = await appConfirm('¿Deseas quitar la foto de evidencia de este registro?', {
+    const ok = await appConfirm({
       title: 'Eliminar evidencia fotográfica',
+      message: '¿Deseas quitar la foto de evidencia de este registro?',
       confirmText: 'Quitar foto',
-      tone: 'danger',
+      variant: 'danger',
     });
     if (!ok) return;
     try {
@@ -428,10 +429,11 @@ export default function TareasRecurrentes() {
   };
 
   const handleEliminarRutina = async (rutina) => {
-    const ok = await appConfirm(`¿Eliminar la rutina "${rutina.titulo}" del catálogo diario?`, {
+    const ok = await appConfirm({
       title: 'Eliminar tarea recurrente',
+      message: `¿Eliminar la rutina "${rutina.titulo}" del catálogo diario?`,
       confirmText: 'Eliminar',
-      tone: 'danger',
+      variant: 'danger',
     });
     if (!ok) return;
     try {
