@@ -15,6 +15,8 @@ const COLECCIONES_SALUD = [
   { key: 'soporte_tickets', label: 'Soporte · Tickets' },
   { key: 'soporte_eventos', label: 'Soporte · Eventos' },
   { key: 'soporte_bitacoras', label: 'Soporte · Bitácoras' },
+  { key: 'soporte_recurrentes', label: 'Soporte · Recurrentes' },
+  { key: 'soporte_multimedia', label: 'Soporte · Multimedia' },
   { key: 'soporte_laboratorios', label: 'Soporte · Labs PC' },
   { key: 'soporte_mantenimiento', label: 'Soporte · Mant.' },
   { key: 'soporte_quejas', label: 'Soporte · Quejas' },
@@ -28,7 +30,6 @@ export default function AdminConfigTab({
   mostrarMensaje,
 }) {
   const [editedDraft, setEditedDraft] = useState(null);
-  const [nuevoTecnico, setNuevoTecnico] = useState('');
   const [guardando, setGuardando] = useState(false);
 
   const [conteos, setConteos] = useState({});
@@ -91,8 +92,6 @@ export default function AdminConfigTab({
           avisoActivo: Boolean(draft.avisoActivo),
           avisoTexto: draft.avisoTexto.trim(),
           avisoTipo: draft.avisoTipo || 'info',
-          equipoSoporte: draft.equipoSoporte,
-          soporteAutoAsignacion: { modo: 'equitativo', habilidad: 'General' },
         },
         usuario?.email || ''
       );
@@ -104,27 +103,6 @@ export default function AdminConfigTab({
     } finally {
       setGuardando(false);
     }
-  };
-
-  const agregarTecnico = () => {
-    const nombre = nuevoTecnico.trim();
-    if (!nombre) return;
-    if (draft.equipoSoporte.some((t) => t.toLowerCase() === nombre.toLowerCase())) {
-      setNuevoTecnico('');
-      return;
-    }
-    updateDraft((prev) => ({
-      ...prev,
-      equipoSoporte: [...prev.equipoSoporte, nombre],
-    }));
-    setNuevoTecnico('');
-  };
-
-  const eliminarTecnico = (nombre) => {
-    updateDraft((prev) => ({
-      ...prev,
-      equipoSoporte: prev.equipoSoporte.filter((t) => t !== nombre),
-    }));
   };
 
   const handleRespaldoCompleto = async () => {
@@ -203,7 +181,7 @@ export default function AdminConfigTab({
           <div>
             <h2 className="admin-title">Configuración del Sistema Integral</h2>
             <p className="admin-subtitle">
-              Ajustes globales sincronizados en tiempo real (Firestore <code>config/sistema</code>), equipo de soporte y respaldos.
+              Ajustes globales sincronizados en tiempo real (Firestore <code>config/sistema</code>), avisos institucionales y respaldos.
             </p>
           </div>
         </div>
@@ -296,56 +274,8 @@ export default function AdminConfigTab({
               </div>
             )}
           </div>
-        </section>
 
-        {/* Card 3: Equipo de Soporte y Auto-asignación (Habilidad General) */}
-        <section className="admin-config-card admin-config-card--wide">
-          <h3 className="admin-config-card__title">Equipo de Soporte y Auto-asignación de Tickets</h3>
-          <p className="admin-config-card__desc">
-            Todos los integrantes cuentan con habilidad <strong>General</strong> (Hardware, Software, Redes y Mantenimiento). La auto-asignación distribuye los tickets equitativamente al integrante con menor carga activa.
-          </p>
-
-          <div className="admin-team-add">
-            <input
-              type="text"
-              className="admin-select"
-              placeholder="Agregar integrante (ej. Ana Torres)..."
-              value={nuevoTecnico}
-              onChange={(e) => setNuevoTecnico(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  agregarTecnico();
-                }
-              }}
-            />
-            <button type="button" className="admin-btn-reset-global" onClick={agregarTecnico}>
-              + Añadir técnico
-            </button>
-          </div>
-
-          <div className="admin-team-chips">
-            {draft.equipoSoporte.map((nombre) => (
-              <span key={nombre} className="admin-team-chip">
-                {nombre}
-                <span className="admin-team-chip__skill">General</span>
-                <button
-                  type="button"
-                  onClick={() => eliminarTecnico(nombre)}
-                  title={`Quitar a ${nombre}`}
-                  aria-label={`Quitar a ${nombre}`}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-
-          <div className="admin-general-mode-box">
-            <strong>Modo de auto-asignación activo:</strong> Equitativo · Habilidad General ({draft.equipoSoporte.length} integrante{draft.equipoSoporte.length !== 1 ? 's' : ''})
-          </div>
-
-          <div className="admin-config-save-row">
+          <div className="admin-config-save-row" style={{ marginTop: 'var(--space-4)' }}>
             <button type="submit" className="admin-btn-crear" disabled={guardando}>
               {guardando ? 'Guardando cambios...' : 'Guardar Configuración Global'}
             </button>

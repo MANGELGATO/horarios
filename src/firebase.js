@@ -33,9 +33,12 @@ export const provider = new GoogleAuthProvider();
 const DOMINIO_ESTUDIANTE = 'soy.utj.edu.mx';
 const DOMINIO_DOCENTE = 'utj.edu.mx';
 
+const SUPERADMIN_EMAILS = [
+  'miguel.garcia@utj.edu.mx',
+];
+
 const ADMIN_EMAILS = [
   'maximo.murillo@utj.edu.mx',
-  'miguel.garcia@utj.edu.mx',
   'jose.rodriguez@utj.edu.mx',
   'Josecarlosdominguezdiaz3@gmail.com',
   'carlos.dominguez@utj.edu.mx',
@@ -181,12 +184,15 @@ export function buscarDocentePorEmail(email) {
 }
 
 export function getRolPorDominio(email) {
-  if (ADMIN_EMAILS.includes(email)) return 'admin';
-  if (email.endsWith(`@${DOMINIO_ESTUDIANTE}`)) return 'estudiante';
-  if (email.endsWith(`@${DOMINIO_DOCENTE}`)) {
-    if (buscarDocentePorEmail(email)) {
+  const lower = (email || '').toLowerCase();
+  if (SUPERADMIN_EMAILS.some(e => e.toLowerCase() === lower)) return 'superadmin';
+  if (ADMIN_EMAILS.some(e => e.toLowerCase() === lower)) return 'admin';
+  if (lower.endsWith(`@${DOMINIO_ESTUDIANTE}`)) return 'estudiante';
+  if (lower.endsWith(`@${DOMINIO_DOCENTE}`)) {
+    if (buscarDocentePorEmail(lower)) {
       return 'docente';
     }
+    return 'administrativo';
   }
   return null;
 }
@@ -234,7 +240,8 @@ export function slugify(text) {
 export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
   const email = usuarioFirebase.email;
   const dominio = email.split('@')[1];
-  const esAdminEmail = ADMIN_EMAILS.some(e => e.toLowerCase() === email.toLowerCase());
+  const esSuperAdminEmail = SUPERADMIN_EMAILS.some(e => e.toLowerCase() === email.toLowerCase());
+  const esAdminEmail = esSuperAdminEmail || ADMIN_EMAILS.some(e => e.toLowerCase() === email.toLowerCase());
   const rolBase = getRolPorDominio(email);
 
   // Validacion de dominio: solo correos institucionales,
@@ -260,17 +267,25 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
 
     if (!snap.exists()) {
       let rolDefinitivo = rolBase;
-      if (rolBase !== 'admin') {
+      let asignadoPorWhitelist = false;
+      if (!esSuperAdminEmail && rolBase !== 'admin') {
         const authRef = doc(db, 'correos_autorizados', email);
         const authSnap = await getDoc(authRef);
         if (authSnap.exists()) {
           rolDefinitivo = authSnap.data().rol;
+          asignadoPorWhitelist = true;
         } else if (!rolBase) {
           throw new Error('ACCESO DENEGADO: Tu correo no está autorizado para acceder al sistema.');
         }
       }
 
       const preferencias = crearPreferenciasIniciales(rolDefinitivo, email);
+      const omitirOnboarding =
+        rolDefinitivo === 'superadmin' ||
+        rolDefinitivo === 'admin' ||
+        rolDefinitivo === 'estudiante' ||
+        asignadoPorWhitelist;
+
       const nuevoUsuario = {
         email,
         nombre: usuarioFirebase.displayName || '',
@@ -279,6 +294,7 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
         rol: rolDefinitivo,
         dominio,
         preferencias,
+        onboardingCompletado: omitirOnboarding,
         activo: true,
         ultimoAcceso: serverTimestamp(),
         createdAt: serverTimestamp(),
@@ -299,15 +315,25 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
     const fotoActualizada = usuarioFirebase.photoURL || data.foto;
 
     let rolDefinitivo = data.rol;
-    if (esAdminEmail && data.rol !== 'admin') {
+    if (esSuperAdminEmail && data.rol !== 'superadmin') {
+      rolDefinitivo = 'superadmin';
+    } else if (!esSuperAdminEmail && esAdminEmail && data.rol !== 'admin' && data.rol !== 'superadmin') {
       rolDefinitivo = 'admin';
     }
+
+    const onboardingCompletado =
+      data.onboardingCompletado === true ||
+      rolDefinitivo === 'superadmin' ||
+      rolDefinitivo === 'admin' ||
+      rolDefinitivo === 'estudiante' ||
+      Boolean(data.preferencias);
 
     await updateDoc(userRef, {
       ultimoAcceso: serverTimestamp(),
       nombre: usuarioFirebase.displayName || data.nombre,
       foto: fotoActualizada,
-      rol: rolDefinitivo
+      rol: rolDefinitivo,
+      ...(onboardingCompletado && data.onboardingCompletado !== true ? { onboardingCompletado: true } : {}),
     });
 
     return {
@@ -315,6 +341,7 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
       nombre: usuarioFirebase.displayName || data.nombre,
       foto: fotoActualizada,
       rol: rolDefinitivo,
+      onboardingCompletado,
       ultimoAcceso: new Date(),
     };
   } catch (err) {
@@ -346,10 +373,21 @@ export async function obtenerCrearPerfilUsuario(usuarioFirebase) {
 
 export async function guardarPreferencias(uid, preferencias) {
   try {
-    await updateDoc(doc(db, 'usuarios', uid), { preferencias });
+    await updateDoc(doc(db, 'usuarios', uid), { preferencias, onboardingCompletado: true });
   } catch (err) {
     console.warn('[firebase] No se pudieron guardar preferencias:', err.message);
   }
+}
+
+export async function guardarOnboardingArea(uid, rol, preferencias = null) {
+  const ROLES_PERMITIDOS_ONBOARDING = ['administrativo', 'soporte', 'docente', 'mantenimiento'];
+  const rolSeguro = ROLES_PERMITIDOS_ONBOARDING.includes(rol) ? rol : 'administrativo';
+  await updateDoc(doc(db, 'usuarios', uid), {
+    rol: rolSeguro,
+    areaSeleccionada: rolSeguro,
+    onboardingCompletado: true,
+    ...(preferencias ? { preferencias } : {}),
+  });
 }
 
 export async function guardarSolicitudEquipo(solicitud) {

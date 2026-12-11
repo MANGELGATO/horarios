@@ -15,42 +15,57 @@ service cloud.firestore {
       return isAuth() && roles.hasAny([getRol(uid)]);
     }
 
+    function esSuperusuario() {
+      return hasRol(request.auth.uid, ['superadmin']);
+    }
+
     function esPropietario(userId) {
       return isAuth() && request.auth.uid == userId;
     }
 
     // ─── USUARIOS ───
-    // Cada usuario lee/escribe su propio perfil.
-    // admin/superadmin pueden leer/escribir cualquier perfil.
+    // Solo Superusuario puede otorgar o revocar el rol 'superadmin' o eliminar cuentas.
+    // Los usuarios nuevos pueden completar su onboarding eligiendo área operativa (nunca admin/superadmin).
     match /usuarios/{userId} {
       allow read: if esPropietario(userId) || hasRol(request.auth.uid, ['admin', 'superadmin']);
-      allow create: if esPropietario(userId);
-      allow update: if esPropietario(userId) || hasRol(request.auth.uid, ['admin', 'superadmin']);
-      allow delete: if hasRol(request.auth.uid, ['superadmin']);
+      allow create: if esPropietario(userId)
+        && request.resource.data.rol in ['estudiante', 'docente', 'administrativo', 'soporte', 'mantenimiento', 'servicio', 'admin', 'superadmin'];
+      allow update: if esSuperusuario()
+        || (
+          hasRol(request.auth.uid, ['admin'])
+          && resource.data.rol != 'superadmin'
+          && request.resource.data.rol != 'superadmin'
+        )
+        || (
+          esPropietario(userId)
+          && (
+            request.resource.data.rol == resource.data.rol
+            || (
+              resource.data.onboardingCompletado != true
+              && request.resource.data.rol in ['administrativo', 'soporte', 'docente', 'mantenimiento']
+            )
+          )
+        );
+      allow delete: if esSuperusuario();
     }
 
     // ─── COLECCIONES DE LECTURA (carreras, turnos, bloques, edificios, salones, profesores, materias, grupos, horarios) ───
-    // Cualquier usuario autenticado puede leer (excluyendo colecciones privadas soporte_*)
     match /{collection}/{doc} {
       allow read: if isAuth() && !collection.matches('^soporte_.*');
     }
 
     // ─── ESCRITURA EN COLECCIONES DE DATOS ───
-    // Solo admin/superadmin pueden crear, actualizar, eliminar datos maestros
     match /{collection}/{doc} {
       allow create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin']) && !collection.matches('^soporte_.*');
     }
 
     // ─── PROYECTORES ───
-    // Lectura: cualquier autenticado. Escritura: admin/superadmin.
     match /proyectores/{doc} {
       allow read: if isAuth();
       allow create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
 
     // ─── PRESTAMOS_PROYECTORES ───
-    // Cualquier usuario puede solicitar un préstamo (solo para sí mismo).
-    // Soporte, servicio, admin y superadmin pueden aprobar, editar o eliminar préstamos.
     match /prestamos_proyectores/{doc} {
       allow read: if isAuth();
       allow create: if isAuth()
@@ -60,32 +75,28 @@ service cloud.firestore {
         || hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
     }
 
-    // ─── CONFIGURACIÓN GLOBAL (solo admin) ───
+    // ─── CONFIGURACIÓN GLOBAL (solo admin / superadmin) ───
     match /config/{doc} {
       allow read: if isAuth();
       allow write: if hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
 
     // ─── SOLICITUDES DE EQUIPO ───
-    // Docentes pueden crear solicitudes propias y eliminarlas.
-    // Admin/superadmin pueden leer y eliminar cualquiera.
     match /solicitudes_equipo/{doc} {
       allow read: if isAuth();
-      allow create: if isAuth() && hasRol(request.auth.uid, ['docente', 'admin', 'superadmin', 'administrativo']);
+      allow create: if isAuth() && hasRol(request.auth.uid, ['docente', 'admin', 'superadmin', 'administrativo', 'mantenimiento']);
       allow delete: if esPropietario(resource.data.profesorId)
         || hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
 
     // ─── CORREOS AUTORIZADOS ───
-    // Solo admin/superadmin pueden gestionar la lista blanca.
-    // Cualquier usuario autenticado puede leer su propio registro.
     match /correos_autorizados/{email} {
       allow read: if isAuth();
-      allow write: if hasRol(request.auth.uid, ['admin', 'superadmin']);
+      allow write: if esSuperusuario()
+        || (hasRol(request.auth.uid, ['admin']) && request.resource.data.rol != 'superadmin');
     }
 
-    // ─── BITÁCORA DE LABORATORIOS ───
-    // Docentes y admin pueden crear. Cada quien lee sus propios, admin lee todos.
+    // ─── BITÁCORA DE LABORATORIOS (legada) ───
     match /bitacora_lab/{doc} {
       allow read: if isAuth();
       allow create: if isAuth() && hasRol(request.auth.uid, ['docente', 'admin', 'superadmin', 'administrativo']);
@@ -93,49 +104,67 @@ service cloud.firestore {
         || hasRol(request.auth.uid, ['admin', 'superadmin']);
     }
 
-    // ─── MÓDULO EXCLUSIVO DE SOPORTE TÉCNICO (KPIs, Tickets, Laboratorios, Mantenimiento, Quejas) ───
-    // Solo roles admin, superadmin, soporte y servicio pueden leer y operar.
-    // Estudiantes y docentes no tienen acceso de lectura ni escritura.
+    // ─── MÓDULO DE SOPORTE TÉCNICO CON JERARQUÍA ESTRICTA ───
+    // Borrado reservado estrictamente a Superusuario (control total).
     match /soporte_tareas/{doc} {
-      allow read, create, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
-      allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if esSuperusuario();
     }
 
     match /soporte_tickets/{doc} {
-      allow read, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
-      allow create: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio', 'docente', 'administrativo']);
+      allow read, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow create: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio', 'docente', 'administrativo', 'mantenimiento']);
+      allow delete: if esSuperusuario();
     }
 
     match /soporte_laboratorios/{doc} {
-      allow read, create, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
-      allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if esSuperusuario();
     }
 
+    // Mantenimiento Institucional: accesible también al perfil 'mantenimiento' para consultar y atender incidencias físicas
     match /soporte_mantenimiento/{doc} {
-      allow read, create, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
-      allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
+      allow read, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio', 'mantenimiento']);
+      allow create: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio', 'mantenimiento']);
+      allow delete: if esSuperusuario();
     }
 
     match /soporte_quejas/{doc} {
-      allow read, update: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
-      allow create: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio', 'docente', 'administrativo']);
-      allow delete: if hasRol(request.auth.uid, ['admin', 'superadmin']);
+      allow read, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow create: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio', 'docente', 'administrativo', 'mantenimiento']);
+      allow delete: if esSuperusuario();
     }
 
     match /soporte_eventos/{doc} {
-      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if hasRol(request.auth.uid, ['superadmin', 'admin']);
     }
 
     match /soporte_bitacoras/{doc} {
-      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if hasRol(request.auth.uid, ['superadmin', 'admin']);
     }
 
     match /soporte_recurrentes/{doc} {
-      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if hasRol(request.auth.uid, ['superadmin', 'admin']);
     }
 
     match /soporte_recurrentes_checks/{doc} {
-      allow read, create, update, delete: if hasRol(request.auth.uid, ['admin', 'superadmin', 'soporte', 'servicio']);
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if hasRol(request.auth.uid, ['superadmin', 'admin']);
+    }
+
+    // Módulo experimental: Dispositivos Multimedia
+    match /soporte_multimedia/{doc} {
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if esSuperusuario();
+    }
+
+    // Notificaciones internas para superiores / Superusuario
+    match /soporte_notificaciones/{doc} {
+      allow read, create, update: if hasRol(request.auth.uid, ['superadmin', 'admin', 'soporte', 'servicio']);
+      allow delete: if hasRol(request.auth.uid, ['superadmin', 'admin']);
     }
   }
 }

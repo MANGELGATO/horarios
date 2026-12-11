@@ -17,9 +17,9 @@
 }
 
 .navbar__inner {
-  max-width: auto;
+  width: min(92%, 1720px);
   margin: 0 auto;
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -261,6 +261,18 @@
   color: var(--mc-primary);
   background: var(--color-primary-soft);
   border-color: rgba(171, 121, 214, 0.4);
+}
+
+.navbar__user-rol--administrativo {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.navbar__user-rol--mantenimiento {
+  color: #f97316;
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.38);
 }
 
 .navbar__user-rol--admin, .navbar__user-rol--superadmin {

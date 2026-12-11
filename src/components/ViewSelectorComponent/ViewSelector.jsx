@@ -1,4 +1,5 @@
 import { useNavigate, useLocation } from 'react-router-dom'
+import { Calendar, Mail, HardHat, Clock, LayoutDashboard } from 'lucide-react'
 import './ViewSelector.css'
 
 function ViewSelector({
@@ -17,10 +18,58 @@ function ViewSelector({
   const esDocente = usuario?.rol === 'docente' || usuario?.preferencias?.tipo === 'docente'
   const esServicio = usuario?.rol === 'servicio'
   const esSoporte = esAdmin || esServicio || usuario?.rol === 'soporte'
+  const esAdministrativo = usuario?.rol === 'administrativo'
+  const esMantenimiento = usuario?.rol === 'mantenimiento'
+  const puedePedirYSoporte = esDocente || esAdministrativo || esMantenimiento
   const esEstudiante = usuario?.rol === 'estudiante'
   const tienePrefsEstudiante = esServicio && usuario?.preferencias?.tipo === 'estudiante'
 
-  if (esEstudiante) return null
+  // Vista limpia de Alumno + Contraturno Hoy + Mi Panel Soporte exclusivo para Servicio Social
+  if (esEstudiante || esServicio) {
+    return (
+      <div className="view-selector" role="navigation" aria-label={esServicio ? 'Navegación de Servicio Social' : 'Navegación de estudiante'}>
+        <button
+          type="button"
+          className={`view-selector__btn ${vista === 'tabla' || vista === '' ? 'view-selector__btn--active' : ''}`}
+          onClick={() => navigate('/tabla')}
+        >
+          <Calendar size={16} />
+          Mi Horario
+        </button>
+
+        <button
+          type="button"
+          className={`view-selector__btn ${vista === 'directorio-docentes' ? 'view-selector__btn--active' : ''}`}
+          onClick={() => navigate('/directorio-docentes')}
+        >
+          <Mail size={16} />
+          Correos de mis Maestros
+        </button>
+
+        {esServicio && (
+          <>
+            <button
+              type="button"
+              className={`view-selector__btn ${vista === 'servicio-contraturno' ? 'view-selector__btn--active' : ''}`}
+              onClick={() => navigate('/servicio-contraturno')}
+            >
+              <Clock size={16} />
+              Horario Contraturno (Hoy)
+            </button>
+
+            <button
+              type="button"
+              className={`view-selector__btn ${vista === 'soporte' ? 'view-selector__btn--active' : ''}`}
+              onClick={() => navigate('/soporte')}
+            >
+              <LayoutDashboard size={16} />
+              Mi Panel Soporte
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="view-selector">
@@ -66,7 +115,7 @@ function ViewSelector({
         </button>
       )}
 
-      {esDocente && (
+      {puedePedirYSoporte && (
         <button
           className={`view-selector__btn ${vista === 'mis-prestamos' ? 'view-selector__btn--active' : ''}`}
           onClick={() => navigate('/mis-prestamos')}
@@ -104,6 +153,16 @@ function ViewSelector({
         </svg>
         Ocupación
       </button>
+
+      {esMantenimiento && (
+        <button
+          className={`view-selector__btn ${vista === 'mantenimiento-institucional' ? 'view-selector__btn--active' : ''}`}
+          onClick={() => navigate('/mantenimiento-institucional')}
+        >
+          <HardHat size={16} />
+          Reportes a Mantenimiento Institucional
+        </button>
+      )}
 
       {esSoporte && (
         <button
@@ -165,7 +224,6 @@ function ViewSelector({
         </button>
       )}
 
-
       <div className="view-selector__right">
         {esSoporte && (
           <button
@@ -182,7 +240,7 @@ function ViewSelector({
           </button>
         )}
 
-        {esDocente && (
+        {puedePedirYSoporte && (
           <>
             <button
               className="view-selector__btn view-selector__btn--print view-selector__btn--pedir"

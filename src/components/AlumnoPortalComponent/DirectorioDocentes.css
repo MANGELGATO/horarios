@@ -1,0 +1,271 @@
+.dir-docentes {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.dir-docentes__hero {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.dir-docentes__hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--mc-gradient);
+}
+
+.dir-docentes__hero-left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.dir-docentes__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dir-docentes__hero-left h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: var(--color-text);
+}
+
+.dir-docentes__hero-left p {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.dir-docentes__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.dir-docentes__switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+.dir-docentes__switch button {
+  padding: 0.38rem 0.8rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  transition: all 0.14s ease;
+}
+
+.dir-docentes__switch button.active {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.dir-docentes__search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.44rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  min-width: 230px;
+  color: var(--color-text-muted);
+}
+
+.dir-docentes__search input {
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.83rem;
+  outline: none;
+  width: 100%;
+}
+
+.dir-docentes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 0.95rem;
+}
+
+@media (max-width: 600px) {
+  .dir-docentes__grid {
+    grid-template-columns: 1fr;
+  }
+  .dir-docentes__search {
+    min-width: 100%;
+  }
+}
+
+.dir-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.dir-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-2px);
+}
+
+.dir-card__top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dir-card__avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--mc-primary), var(--mc-blue));
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dir-card__identity {
+  min-width: 0;
+}
+
+.dir-card__identity h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--color-text);
+  line-height: 1.25;
+}
+
+.dir-card__email {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--mc-blue);
+  word-break: break-all;
+}
+
+.dir-card__materias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.dir-card__mat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.52rem;
+  border-radius: 6px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.dir-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.dir-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.44rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.dir-card__btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.dir-card__btn--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.dir-card__btn--primary:hover {
+  color: #ffffff;
+  filter: brightness(1.08);
+}
+
+.dir-card__btn--ok {
+  background: rgba(98, 203, 92, 0.16);
+  border-color: rgba(98, 203, 92, 0.45);
+  color: #24823f;
+}
+.dark-mode .dir-card__btn--ok {
+  color: var(--mc-green);
+}
+
+.dir-docentes__empty {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-muted);
+}
+
+.dir-docentes__empty h3 {
+  margin: 0;
+  color: var(--color-text);
+}

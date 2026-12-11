@@ -9,6 +9,7 @@ function FiltersBar({
   profesores, profesorFiltro, setProfesorFiltro,
   pisos,    pisoFiltro,    setPisoFiltro,
   textoBusqueda, setTextoBusqueda,
+  bloquearDiaTurno = false,
 }) {
   const hayFiltrosActivos =
     carreraFiltro !== 'Todas' ||
@@ -60,17 +61,19 @@ function FiltersBar({
         </div>
 
         {/* Turno */}
-        <div className="filter-group">
-          <label className="filter-group__label" htmlFor="f-turno">Turno</label>
-          <select
-            id="f-turno"
-            className={`filter-group__select ${turnoFiltro !== 'Todos' ? 'filter-group__select--active' : ''}`}
-            value={turnoFiltro}
-            onChange={e => setTurnoFiltro(e.target.value)}
-          >
-            {turnos.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
+        {!bloquearDiaTurno && (
+          <div className="filter-group">
+            <label className="filter-group__label" htmlFor="f-turno">Turno</label>
+            <select
+              id="f-turno"
+              className={`filter-group__select ${turnoFiltro !== 'Todos' ? 'filter-group__select--active' : ''}`}
+              value={turnoFiltro}
+              onChange={e => setTurnoFiltro(e.target.value)}
+            >
+              {turnos.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* Grupo */}
         <div className="filter-group">
@@ -90,17 +93,19 @@ function FiltersBar({
         </div>
 
         {/* Día */}
-        <div className="filter-group">
-          <label className="filter-group__label" htmlFor="f-dia">Día</label>
-          <select
-            id="f-dia"
-            className={`filter-group__select ${diaFiltro !== 'Todos' ? 'filter-group__select--active' : ''}`}
-            value={diaFiltro}
-            onChange={e => setDiaFiltro(e.target.value)}
-          >
-            {dias.map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-        </div>
+        {!bloquearDiaTurno && (
+          <div className="filter-group">
+            <label className="filter-group__label" htmlFor="f-dia">Día</label>
+            <select
+              id="f-dia"
+              className={`filter-group__select ${diaFiltro !== 'Todos' ? 'filter-group__select--active' : ''}`}
+              value={diaFiltro}
+              onChange={e => setDiaFiltro(e.target.value)}
+            >
+              {dias.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* Salón */}
         <div className="filter-group">

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import {
   Briefcase,
+  HardHat,
   Wrench,
   UserCog,
   GraduationCap,
@@ -32,22 +33,38 @@ const ROLE_SECTIONS = [
     ],
   },
   {
+    id: 'mantenimiento',
+    titulo: 'Mantenimiento',
+    subtitulo: 'Personal del edificio encargado de incidencias físicas e infraestructura.',
+    acento: 'orange',
+    tipoAcceso: 'Onboarding / Lista blanca',
+    icon: HardHat,
+    rolesIncluidos: ['mantenimiento'],
+    rolesAsignables: [{ value: 'mantenimiento', label: 'Mantenimiento Institucional' }],
+    permisos: [
+      'Mismas vistas y permisos que Administrativo (Horarios y Ocupación)',
+      'Acceso exclusivo a "Reportes a Mantenimiento Institucional"',
+      'Consulta y atención de incidencias físicas (climas, luz, mobiliario)',
+    ],
+  },
+  {
     id: 'soporte',
     titulo: 'Soporte Técnico',
-    subtitulo: 'Ingenieros, jefes de oficina y administradores del sistema integral.',
+    subtitulo: 'Agentes operativos, superiores y Superusuario con jerarquía estricta.',
     acento: 'purple',
-    tipoAcceso: 'Asignación manual',
+    tipoAcceso: 'Jerarquía de Roles',
     icon: Wrench,
     rolesIncluidos: ['soporte', 'admin', 'superadmin'],
     rolesAsignables: [
-      { value: 'soporte', label: 'Soporte Técnico' },
-      { value: 'admin', label: 'Administrador (Control Total)' },
+      { value: 'soporte', label: 'Soporte Técnico (Operativo)' },
+      { value: 'admin', label: 'Superior / Administrador' },
+      { value: 'superadmin', label: 'Superusuario (Control Total)' },
     ],
     permisos: [
-      'Acceso completo a Soporte KPIs, Tickets Kanban y Laboratorios QR',
-      'Gestión y aprobación de Préstamos Fijos y Temporales',
-      'Conflictos, Impresión, Ocupación y Reporte de fallas en 1 clic',
-      'Rol Admin incluye Panel de Administración y Configuración Global',
+      'Superusuario: control absoluto (editar, mover, eliminar y otorgar/revocar Superusuario)',
+      'Operativos de Soporte: crean tickets, ven los propios, agregan notas y avanzan flujo',
+      'Operativos no pueden editar tickets existentes, reasignar ni eliminar registros',
+      'Cierre definitivo de incidencias críticas requiere validación de superior o solicitante',
     ],
   },
   {
@@ -99,9 +116,10 @@ const ROLE_SECTIONS = [
 
 const ETIQUETA_CORTA_ROL = {
   administrativo: 'Administrativo UTJ',
+  mantenimiento: 'Mantenimiento',
   soporte: 'Soporte Técnico',
   admin: 'Administrador',
-  superadmin: 'Super Admin',
+  superadmin: 'Superusuario',
   servicio: 'Servicio Social',
   docente: 'Docente',
   estudiante: 'Estudiante',
@@ -119,7 +137,15 @@ export default function AdminAccesosTab({
   onToggleActivoUsuario,
   mostrarMensaje,
 }) {
+  const esSuperusuarioActual = usuarioActual?.rol === 'superadmin'
   const seccionActiva = ROLE_SECTIONS.find((s) => s.id === rolSubruta) || null
+
+  const rolesAsignablesVisibles = useMemo(() => {
+    if (!seccionActiva) return []
+    return seccionActiva.rolesAsignables.filter(
+      (r) => r.value !== 'superadmin' || esSuperusuarioActual
+    )
+  }, [seccionActiva, esSuperusuarioActual])
 
   const [nuevoCorreo, setNuevoCorreo] = useState('')
   const [rolSeleccionadoForm, setRolSeleccionadoForm] = useState('')
@@ -128,12 +154,12 @@ export default function AdminAccesosTab({
   const [guardando, setGuardando] = useState(false)
 
   const rolDestino = useMemo(() => {
-    if (!seccionActiva) return ''
-    if (rolSeleccionadoForm && seccionActiva.rolesAsignables.some((r) => r.value === rolSeleccionadoForm)) {
+    if (!seccionActiva || rolesAsignablesVisibles.length === 0) return ''
+    if (rolSeleccionadoForm && rolesAsignablesVisibles.some((r) => r.value === rolSeleccionadoForm)) {
       return rolSeleccionadoForm
     }
-    return seccionActiva.rolesAsignables[0].value
-  }, [seccionActiva, rolSeleccionadoForm])
+    return rolesAsignablesVisibles[0].value
+  }, [seccionActiva, rolesAsignablesVisibles, rolSeleccionadoForm])
 
   const getUsuariosDeSeccion = (sec) =>
     usuarios.filter((u) => sec.rolesIncluidos.includes(u.rol))
@@ -337,13 +363,13 @@ export default function AdminAccesosTab({
               onChange={(e) => setNuevoCorreo(e.target.value)}
               required
             />
-            {seccionActiva.rolesAsignables.length > 1 && (
+            {rolesAsignablesVisibles.length > 1 && (
               <select
                 className="admin-select"
                 value={rolDestino}
                 onChange={(e) => setRolSeleccionadoForm(e.target.value)}
               >
-                {seccionActiva.rolesAsignables.map((opt) => (
+                {rolesAsignablesVisibles.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
@@ -483,8 +509,11 @@ export default function AdminAccesosTab({
                     <td style={{ color: 'var(--color-text)', fontWeight: 600 }}>{u.nombre || 'Sin nombre'}</td>
                     <td>{u.email}</td>
                     <td>
-                      {u.id === usuarioActual?.uid ? (
-                        <span>{ETIQUETA_CORTA_ROL[u.rol] || u.rol} (Tú)</span>
+                      {u.id === usuarioActual?.uid || (u.rol === 'superadmin' && !esSuperusuarioActual) ? (
+                        <span>
+                          {ETIQUETA_CORTA_ROL[u.rol] || u.rol}
+                          {u.id === usuarioActual?.uid ? ' (Tú)' : ' (Protegido)'}
+                        </span>
                       ) : (
                         <select
                           className="admin-select"
@@ -493,11 +522,13 @@ export default function AdminAccesosTab({
                           style={{ padding: '0.25rem 0.5rem', fontSize: '0.76rem' }}
                         >
                           <option value="administrativo">Administrativo UTJ</option>
+                          <option value="mantenimiento">Mantenimiento</option>
                           <option value="soporte">Soporte Técnico</option>
                           <option value="servicio">Servicio Social</option>
                           <option value="docente">Docente</option>
                           <option value="estudiante">Estudiante</option>
                           <option value="admin">Administrador</option>
+                          {esSuperusuarioActual && <option value="superadmin">Superusuario</option>}
                         </select>
                       )}
                     </td>
@@ -507,7 +538,7 @@ export default function AdminAccesosTab({
                       </span>
                     </td>
                     <td>
-                      {u.id !== usuarioActual?.uid && (
+                      {u.id !== usuarioActual?.uid && (u.rol !== 'superadmin' || esSuperusuarioActual) && (
                         <button
                           type="button"
                           className={`admin-btn ${u.activo ? 'admin-btn--desactivar' : 'admin-btn--activar'}`}

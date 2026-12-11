@@ -8,7 +8,7 @@ import { appConfirm } from '../../../utils/dialog';
 export default function Mantenimiento() {
   const {
     usuario,
-    esAdminSoporte,
+    esSuperusuario,
     mantenimiento,
     horariosDinamicos,
     simulacion,
@@ -217,7 +217,7 @@ export default function Mantenimiento() {
                         >
                           <CheckCircle size={15} />
                         </button>
-                        {esAdminSoporte && (
+                        {esSuperusuario && (
                           <button
                             type="button"
                             className="btn btn-outline"

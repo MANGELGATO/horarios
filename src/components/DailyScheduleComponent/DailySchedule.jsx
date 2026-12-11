@@ -23,7 +23,14 @@ function getColor(carrera) {
   return map[primera] || 'color-default'
 }
 
-function DailySchedule({ horarios, diaFiltroExterno, turnoFiltroExterno, planModalidad }) {
+function DailySchedule({
+  horarios,
+  diaFiltroExterno,
+  turnoFiltroExterno,
+  planModalidad,
+  bloquearControles = false,
+  turnoFijo = null,
+}) {
   const [ahoraInfo, setAhoraInfo] = useState(getTiempoActual)
   const [diaManual, setDiaManual] = useState(null)
   const [turnoManual, setTurnoManual] = useState(null) // null = automático (06:00 Mat / 14:30 Vesp), 'Matutino', 'Vespertino', 'Ambos'
@@ -38,15 +45,17 @@ function DailySchedule({ horarios, diaFiltroExterno, turnoFiltroExterno, planMod
 
   const { dia: diaHoy, esFinDeSemana, hora: horaActual, turnoAuto } = ahoraInfo
 
-  const diaActivo =
-    diaFiltroExterno && diaFiltroExterno !== 'Todos'
-      ? diaFiltroExterno
-      : diaManual || diaHoy
+  const diaActivo = bloquearControles
+    ? diaHoy
+    : (diaFiltroExterno && diaFiltroExterno !== 'Todos'
+        ? diaFiltroExterno
+        : diaManual || diaHoy)
 
-  const turnoActivo =
-    turnoFiltroExterno && turnoFiltroExterno !== 'Todos'
-      ? turnoFiltroExterno
-      : turnoManual || turnoAuto
+  const turnoActivo = bloquearControles
+    ? (turnoFijo || turnoAuto)
+    : (turnoFiltroExterno && turnoFiltroExterno !== 'Todos'
+        ? turnoFiltroExterno
+        : turnoManual || turnoAuto)
 
   const clasesDelDia = useMemo(() => {
     return horarios.filter((h) => {
@@ -119,51 +128,60 @@ function DailySchedule({ horarios, diaFiltroExterno, turnoFiltroExterno, planMod
           </p>
         </div>
 
-        <div className="daily-schedule__controls">
-          <div className="daily-schedule__turnos" role="group" aria-label="Selector de turno">
-            <button
-              type="button"
-              className={`daily-day-pill ${turnoActivo === 'Matutino' ? 'daily-day-pill--active' : ''}`}
-              onClick={() => setTurnoManual(turnoAuto === 'Matutino' ? null : 'Matutino')}
-            >
-              <Sun size={13} /> Matutino
-            </button>
-            <button
-              type="button"
-              className={`daily-day-pill ${turnoActivo === 'Vespertino' ? 'daily-day-pill--active' : ''}`}
-              onClick={() => setTurnoManual(turnoAuto === 'Vespertino' ? null : 'Vespertino')}
-            >
-              <Moon size={13} /> Vespertino
-            </button>
-            <button
-              type="button"
-              className={`daily-day-pill ${turnoActivo === 'Ambos' ? 'daily-day-pill--active' : ''}`}
-              onClick={() => setTurnoManual('Ambos')}
-            >
-              Ambos
-            </button>
+        {bloquearControles ? (
+          <div className="daily-schedule__controls">
+            <span className="daily-day-pill daily-day-pill--active" style={{ cursor: 'default' }}>
+              {turnoActivo === 'Matutino' ? <Sun size={13} /> : <Moon size={13} />}
+              Contraturno automático · {turnoActivo}
+            </span>
           </div>
+        ) : (
+          <div className="daily-schedule__controls">
+            <div className="daily-schedule__turnos" role="group" aria-label="Selector de turno">
+              <button
+                type="button"
+                className={`daily-day-pill ${turnoActivo === 'Matutino' ? 'daily-day-pill--active' : ''}`}
+                onClick={() => setTurnoManual(turnoAuto === 'Matutino' ? null : 'Matutino')}
+              >
+                <Sun size={13} /> Matutino
+              </button>
+              <button
+                type="button"
+                className={`daily-day-pill ${turnoActivo === 'Vespertino' ? 'daily-day-pill--active' : ''}`}
+                onClick={() => setTurnoManual(turnoAuto === 'Vespertino' ? null : 'Vespertino')}
+              >
+                <Moon size={13} /> Vespertino
+              </button>
+              <button
+                type="button"
+                className={`daily-day-pill ${turnoActivo === 'Ambos' ? 'daily-day-pill--active' : ''}`}
+                onClick={() => setTurnoManual('Ambos')}
+              >
+                Ambos
+              </button>
+            </div>
 
-          <div className="daily-schedule__days" role="tablist" aria-label="Seleccionar día">
-            {DIAS.map((d) => {
-              const esActivo = d === diaActivo
-              const esHoy = d === diaHoy && !esFinDeSemana
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  role="tab"
-                  aria-selected={esActivo}
-                  className={`daily-day-pill ${esActivo ? 'daily-day-pill--active' : ''}`}
-                  onClick={() => setDiaManual(d)}
-                >
-                  {d.slice(0, 3)}
-                  {esHoy && <span className="daily-day-pill__dot" title="Hoy" />}
-                </button>
-              )
-            })}
+            <div className="daily-schedule__days" role="tablist" aria-label="Seleccionar día">
+              {DIAS.map((d) => {
+                const esActivo = d === diaActivo
+                const esHoy = d === diaHoy && !esFinDeSemana
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    role="tab"
+                    aria-selected={esActivo}
+                    className={`daily-day-pill ${esActivo ? 'daily-day-pill--active' : ''}`}
+                    onClick={() => setDiaManual(d)}
+                  >
+                    {d.slice(0, 3)}
+                    {esHoy && <span className="daily-day-pill__dot" title="Hoy" />}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {turnosData.length === 0 ? (

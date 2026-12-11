@@ -34,11 +34,24 @@ import PrestamoModal from './components/PrestamoModalComponent/PrestamoModal'
 import NotificationCenter from './components/NotificationCenterComponent/NotificationCenter'
 import AppDialog from './components/AppDialogComponent/AppDialog'
 import { SolicitudSoporteModal, QuejaSugerenciaModal } from './components/DocenteSoporteModals/DocenteSoporteModals'
+import DirectorioDocentes from './components/AlumnoPortalComponent/DirectorioDocentes'
+import MantenimientoInstitucional from './components/MantenimientoViewComponent/MantenimientoInstitucional'
 import { appAlert } from './utils/dialog'
 import './App.css'
 
 const SoporteModule = lazy(() => import('./modules/soporte/SoporteModule'))
 const PrintPage = lazy(() => import('./components/PrintPageComponent/PrintPage'))
+
+function ordenarGruposNatural(a, b) {
+  const ma = String(a).match(/^(\d+)(.*)$/)
+  const mb = String(b).match(/^(\d+)(.*)$/)
+  if (ma && mb) {
+    const diff = Number(ma[1]) - Number(mb[1])
+    if (diff !== 0) return diff
+    return ma[2].localeCompare(mb[2], 'es', { numeric: true })
+  }
+  return String(a).localeCompare(String(b), 'es', { numeric: true })
+}
 
 function App() {
   const navigate = useNavigate()
@@ -175,10 +188,10 @@ function App() {
   const horariosDinamicos = useMemo(() => {
     const arr = fuenteHorarios.map(h => ({ ...h }))
     const hoyDate = new Date()
-    const hoyStr = hoyDate.getFullYear() + '-' + String(hoyDate.getMonth()+1).padStart(2, '0') + '-' + String(hoyDate.getDate()).padStart(2, '0')
+    const hoyStr = hoyDate.getFullYear() + '-' + String(hoyDate.getMonth() + 1).padStart(2, '0') + '-' + String(hoyDate.getDate()).padStart(2, '0')
 
     solicitudesEquipo.forEach(req => {
-      const isMatch = (h) => 
+      const isMatch = (h) =>
         h.materia === req.claseInfo.materia &&
         h.grupo === req.claseInfo.grupo &&
         h.dia === req.claseInfo.dia &&
@@ -207,24 +220,47 @@ function App() {
 
   const esServicio = usuario?.rol === 'servicio'
   const esRolSoporte = usuario?.rol === 'soporte'
-  const necesitaSetup = usuario && !usuario.preferencias && (usuario.rol === 'estudiante' || usuario.rol === 'docente')
+  const esAdministrativo = usuario?.rol === 'administrativo'
+  const esMantenimiento = usuario?.rol === 'mantenimiento'
   const esAdmin = usuario?.rol === 'admin' || usuario?.rol === 'superadmin'
-  const esSoporte = esAdmin || esRolSoporte || esServicio
+  const esSoporteCompleto = esAdmin || esRolSoporte
+  const esSoporte = esSoporteCompleto || esServicio
   const esDocente = usuario?.rol === 'docente' || usuario?.preferencias?.tipo === 'docente'
-  const esEstudianteFiltrado = usuario?.preferencias?.tipo === 'estudiante' && !esSoporte
+  const puedePedirYSoporte = esDocente || esAdministrativo || esMantenimiento
+  const esEstudiante = usuario?.rol === 'estudiante'
+  const esVistaAlumno = esEstudiante || esServicio
+  const esEstudianteFiltrado = esEstudiante || (usuario?.preferencias?.tipo === 'estudiante' && !esSoporte)
+  const contraturnoServicio =
+    usuario?.preferencias?.turno === 'Matutino'
+      ? 'Vespertino'
+      : usuario?.preferencias?.turno === 'Vespertino'
+        ? 'Matutino'
+        : 'Vespertino'
+
+  const necesitaSetup = Boolean(
+    usuario && (
+      (esEstudiante && !usuario.preferencias) ||
+      (esServicio && (!usuario.preferencias || !usuario.preferencias.grupo)) ||
+      (usuario.rol === 'docente' && !usuario.preferencias) ||
+      (!esAdmin && !esEstudiante && !esServicio && usuario.onboardingCompletado !== true)
+    )
+  )
 
   const vistasPermitidas = {
     tabla: true,
-    salones: !esEstudianteFiltrado,
-    prestamos: esSoporte,
-    proyectores: esSoporte,
-    ocupacion: !esEstudianteFiltrado,
-    conflictos: esSoporte,
-    print: esSoporte,
+    'directorio-docentes': esVistaAlumno,
+    'servicio-contraturno': esServicio,
+    salones: !esVistaAlumno,
+    prestamos: esSoporteCompleto,
+    proyectores: esSoporteCompleto,
+    ocupacion: !esVistaAlumno,
+    'mantenimiento-institucional': esMantenimiento,
+    conflictos: esSoporteCompleto,
+    print: esSoporteCompleto,
     soporte: esSoporte,
     admin: esAdmin,
     'mis-clases': esDocente,
-    'mis-prestamos': esDocente,
+    'mis-prestamos': puedePedirYSoporte,
   }
 
   useEffect(() => {
@@ -238,7 +274,7 @@ function App() {
       if (firebaseUser) {
         try {
           const perfil = await obtenerCrearPerfilUsuario(firebaseUser)
-          
+
           if (firebaseUser.email.toLowerCase() === 'josecarlosdominguezdiaz3@gmail.com' && !sessionStorage.getItem('temp_alert_shown')) {
             appAlert('Tienes acceso temporal de 1 semana a la plataforma como administrador.', 'Acceso temporal');
             sessionStorage.setItem('temp_alert_shown', 'true');
@@ -251,6 +287,7 @@ function App() {
             uid: perfil.uid,
             rol: perfil.rol,
             activo: perfil.activo,
+            onboardingCompletado: perfil.onboardingCompletado === true,
             preferencias: perfil.preferencias || null,
           })
         } catch (err) {
@@ -277,6 +314,14 @@ function App() {
     }
     return null
   }, [usuario?.preferencias, esSoporte])
+
+  const horariosPropiosAlumno = useMemo(() => {
+    const p = usuario?.preferencias
+    if (!p || !p.carrera || !p.grupo || !p.turno) return []
+    return horariosDinamicos.filter(
+      (h) => h.carrera === p.carrera && h.grupo === p.grupo && h.turno === p.turno
+    )
+  }, [horariosDinamicos, usuario?.preferencias])
 
   const baseHorarios = useMemo(() => {
     if (esSoporte || esDocente) return horariosDinamicos
@@ -352,11 +397,11 @@ function App() {
   }
 
   const opcionesFiltros = useMemo(() => ({
-    carreras: ['Todas', ...new Set(baseHorarios.map(h => h.carrera))],
-    turnos: ['Todos', ...new Set(baseHorarios.map(h => h.turno))],
-    grupos: ['Todos', ...new Set(baseHorarios.map(h => h.grupo))],
-    salones: ['Todos', ...new Set(baseHorarios.map(h => h.salon))].sort(),
-    profesores: ['Todos', ...new Set(baseHorarios.map(h => h.profesor))].sort(),
+    carreras: ['Todas', ...new Set(baseHorarios.map(h => h.carrera).filter(Boolean))].sort((a, b) => a === 'Todas' ? -1 : b === 'Todas' ? 1 : a.localeCompare(b, 'es')),
+    turnos: ['Todos', ...new Set(baseHorarios.map(h => h.turno).filter(Boolean))],
+    grupos: ['Todos', ...[...new Set(baseHorarios.map(h => h.grupo).filter(Boolean))].sort(ordenarGruposNatural)],
+    salones: ['Todos', ...[...new Set(baseHorarios.map(h => h.salon).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))],
+    profesores: ['Todos', ...[...new Set(baseHorarios.map(h => h.profesor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))],
     pisos: ['Todos', 'Planta Baja', 'Piso 1', 'Piso 5', 'Mezzanine'],
     dias: ['Todos', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'],
   }), [baseHorarios])
@@ -392,7 +437,7 @@ function App() {
       acc[h.salon].push(h)
       return acc
     }, {}),
-  [horariosFiltrados])
+    [horariosFiltrados])
 
   const limpiarFiltros = () => {
     setCarreraFiltro('Todas')
@@ -501,31 +546,82 @@ function App() {
           }
         />
 
-        {vista !== 'print' && vista !== 'admin' && vista !== 'soporte' && vista !== 'mis-prestamos' && (
+        {vista !== 'print' && vista !== 'admin' && vista !== 'soporte' && vista !== 'mis-prestamos' && vista !== 'directorio-docentes' && vista !== 'mantenimiento-institucional' && (
           <>
-            <ModalidadSwitch
-              planModalidad={planModalidad}
-              onChangePlan={setPlanModalidad}
-              totalNormal={horariosNormalFuente.length}
-              totalMixto={horariosMixtoFuente.length}
-              esAdmin={esAdmin}
-              onIrAdminHorarios={() => navigate('/admin/horarios')}
-            />
+            {esVistaAlumno && vista !== 'servicio-contraturno' ? (
+              usuario?.preferencias?.grupo && (
+                <div className="alumno-schedule-banner">
+                  <div>
+                    <h2>Mi Horario Semanal — {usuario.preferencias.carrera} {usuario.preferencias.grupo}</h2>
+                    <p>Turno {usuario.preferencias.turno} · Lunes a Viernes · {horariosPropiosAlumno.length} bloques</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="alumno-schedule-banner__btn"
+                    onClick={() => descargarICS(generarICS(horariosPropiosAlumno), `horario-${usuario.preferencias.carrera}-${usuario.preferencias.grupo}.ics`)}
+                  >
+                    Descargar calendario (.ics)
+                  </button>
+                </div>
+              )
+            ) : vista === 'servicio-contraturno' ? (
+              <>
+                <ProjectorPanel
+                  clases={clasesAhora}
+                  proximas={clasesProximas}
+                  proximas10={clasesProximas10}
+                  terminando={clasesTerminando}
+                />
 
-            {(clasesAhora.length > 0 || esSoporte) && (
-              <CurrentClassPanel clases={clasesAhora} />
+                <FiltersBar
+                  carreras={opcionesFiltros.carreras} carreraFiltro={carreraFiltro} setCarreraFiltro={setCarreraFiltro}
+                  turnos={opcionesFiltros.turnos} turnoFiltro={contraturnoServicio} setTurnoFiltro={setTurnoFiltro}
+                  grupos={opcionesFiltros.grupos} grupoFiltro={grupoFiltro} setGrupoFiltro={setGrupoFiltro}
+                  dias={opcionesFiltros.dias} diaFiltro="Todos" setDiaFiltro={setDiaFiltro}
+                  salones={opcionesFiltros.salones} salonFiltro={salonFiltro} setSalonFiltro={setSalonFiltro}
+                  profesores={opcionesFiltros.profesores} profesorFiltro={profesorFiltro} setProfesorFiltro={setProfesorFiltro}
+                  pisos={opcionesFiltros.pisos} pisoFiltro={pisoFiltro} setPisoFiltro={setPisoFiltro}
+                  textoBusqueda={textoBusqueda} setTextoBusqueda={setTextoBusqueda}
+                  bloquearDiaTurno
+                />
+
+                {(hayFiltros || textoBusqueda) && (
+                  <div className="resultados-meta">
+                    <div className="resultados-acciones">
+                      <button className="btn-limpiar" onClick={limpiarFiltros}>
+                        Limpiar filtros
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <ModalidadSwitch
+                  planModalidad={planModalidad}
+                  onChangePlan={setPlanModalidad}
+                  totalNormal={horariosNormalFuente.length}
+                  totalMixto={horariosMixtoFuente.length}
+                  esAdmin={esAdmin}
+                  onIrAdminHorarios={() => navigate('/admin/horarios')}
+                />
+
+                {(clasesAhora.length > 0 || esSoporte) && (
+                  <CurrentClassPanel clases={clasesAhora} />
+                )}
+
+                {esSoporte && (
+                  <ProjectorPanel
+                    clases={clasesAhora}
+                    proximas={clasesProximas}
+                    proximas10={clasesProximas10}
+                    terminando={clasesTerminando}
+                  />
+                )}
+              </>
             )}
 
-            {esSoporte && (
-              <ProjectorPanel
-                clases={clasesAhora}
-                proximas={clasesProximas}
-                proximas10={clasesProximas10}
-                terminando={clasesTerminando}
-              />
-            )}
-
-            {!esEstudianteFiltrado && (vista === 'tabla' || vista === 'salones') && (
+            {!esVistaAlumno && !esEstudianteFiltrado && (vista === 'tabla' || vista === 'salones') && (
               <>
                 <FiltersBar
                   carreras={opcionesFiltros.carreras} carreraFiltro={carreraFiltro} setCarreraFiltro={setCarreraFiltro}
@@ -559,41 +655,79 @@ function App() {
 
         <Routes>
           <Route path="/" element={
-            <div style={{ position: 'relative' }}>
-              <DailySchedule
-                horarios={horariosFiltrados}
-                diaFiltroExterno={diaFiltro}
-                turnoFiltroExterno={turnoFiltro}
-                planModalidad={planModalidad}
-              />
-            </div>
+            esVistaAlumno
+              ? <WeeklyTable horarios={horariosPropiosAlumno} />
+              : (
+                <div style={{ position: 'relative' }}>
+                  <DailySchedule
+                    horarios={horariosFiltrados}
+                    diaFiltroExterno={diaFiltro}
+                    turnoFiltroExterno={turnoFiltro}
+                    planModalidad={planModalidad}
+                  />
+                </div>
+              )
           } />
           <Route path="/tabla" element={
-            <div style={{ position: 'relative' }}>
-              <DailySchedule
-                horarios={horariosFiltrados}
-                diaFiltroExterno={diaFiltro}
-                turnoFiltroExterno={turnoFiltro}
-                planModalidad={planModalidad}
-              />
-            </div>
+            esVistaAlumno
+              ? <WeeklyTable horarios={horariosPropiosAlumno} />
+              : (
+                <div style={{ position: 'relative' }}>
+                  <DailySchedule
+                    horarios={horariosFiltrados}
+                    diaFiltroExterno={diaFiltro}
+                    turnoFiltroExterno={turnoFiltro}
+                    planModalidad={planModalidad}
+                  />
+                </div>
+              )
+          } />
+          <Route path="/servicio-contraturno" element={
+            esServicio
+              ? (
+                <div style={{ position: 'relative' }}>
+                  <DailySchedule
+                    horarios={horariosFiltrados}
+                    planModalidad={planModalidad}
+                    bloquearControles
+                    turnoFijo={contraturnoServicio}
+                  />
+                </div>
+              )
+              : <Navigate to="/tabla" replace />
           } />
           <Route path="/mis-clases" element={
             esDocente
               ? <MisClases
-                  horarios={horariosDinamicos.filter(h => slugify(h.profesor) === usuario?.preferencias?.profesorId)}
-                  profesorNombre={usuario?.preferencias?.profesorLabel}
-                  onClaseClick={null}
-                />
+                horarios={horariosDinamicos.filter(h => slugify(h.profesor) === usuario?.preferencias?.profesorId)}
+                profesorNombre={usuario?.preferencias?.profesorLabel}
+                onClaseClick={null}
+              />
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/mis-prestamos" element={
-            esDocente
+            puedePedirYSoporte
               ? <MisPrestamos
-                  usuario={usuario}
-                  onNuevoPrestamo={() => { setPrestamoAEditar(null); setMostrarPrestamoModal(true) }}
-                  onEditarPrestamo={(p) => { setPrestamoAEditar(p); setMostrarPrestamoModal(true) }}
-                />
+                usuario={usuario}
+                onNuevoPrestamo={() => { setPrestamoAEditar(null); setMostrarPrestamoModal(true) }}
+                onEditarPrestamo={(p) => { setPrestamoAEditar(p); setMostrarPrestamoModal(true) }}
+              />
+              : <Navigate to="/tabla" replace />
+          } />
+          <Route path="/directorio-docentes" element={
+            esVistaAlumno
+              ? <DirectorioDocentes
+                usuario={usuario}
+                horariosAlumno={horariosPropiosAlumno}
+              />
+              : <Navigate to="/tabla" replace />
+          } />
+          <Route path="/mantenimiento-institucional" element={
+            esMantenimiento
+              ? <MantenimientoInstitucional
+                usuario={usuario}
+                horariosDinamicos={horariosDinamicos}
+              />
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/salones" element={
@@ -666,15 +800,15 @@ function App() {
                 horariosFiltrados.length === 0
                   ? <div className="weekly-empty"><Search size={20} /><p>Sin resultados — intenta cambiar los filtros</p></div>
                   : <div className="rooms-grid">
-                      {Object.entries(salonesAgrupados).sort(([a], [b]) => a.localeCompare(b)).map(([salon, clases]) => (
-                        <RoomCard
-                          key={salon}
-                          salon={salon}
-                          clases={clases}
-                          onReportarFalla={esSoporte ? (s) => navigate(`/soporte/fallas?aula=${encodeURIComponent(s)}`) : null}
-                        />
-                      ))}
-                    </div>
+                    {Object.entries(salonesAgrupados).sort(([a], [b]) => a.localeCompare(b)).map(([salon, clases]) => (
+                      <RoomCard
+                        key={salon}
+                        salon={salon}
+                        clases={clases}
+                        onReportarFalla={esSoporte ? (s) => navigate(`/soporte/fallas?aula=${encodeURIComponent(s)}`) : null}
+                      />
+                    ))}
+                  </div>
               )}
 
               {subVistaGeneral === 'maestro' && (
@@ -696,17 +830,17 @@ function App() {
             />
           } />
           <Route path="/prestamos" element={
-            esSoporte
+            esSoporteCompleto
               ? <PrestamosPanel usuario={usuario} />
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/proyectores" element={
-            esSoporte
+            esSoporteCompleto
               ? <Navigate to="/prestamos" replace />
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/print" element={
-            esSoporte
+            esSoporteCompleto
               ? (
                 <Suspense fallback={<div className="app-loading" style={{ minHeight: '300px' }}><div className="app-loading__spinner" /><p>Cargando centro de impresión...</p></div>}>
                   <PrintPage
@@ -721,7 +855,7 @@ function App() {
               : <Navigate to="/tabla" replace />
           } />
           <Route path="/conflictos" element={
-            esSoporte
+            esSoporteCompleto
               ? (
                 <ConflictosView
                   conflictos={conflictos}
@@ -803,7 +937,7 @@ function App() {
       {mostrarPrestamoModal && (
         <PrestamoModal
           prestamoAEditar={prestamoAEditar}
-          defaultMaestro={esDocente ? usuario?.preferencias?.profesorLabel : ''}
+          defaultMaestro={esDocente ? usuario?.preferencias?.profesorLabel : (usuario?.nombre || '')}
           usuario={usuario}
           esSoporte={esSoporte}
           onClose={() => { setMostrarPrestamoModal(false); setPrestamoAEditar(null) }}

@@ -11,10 +11,10 @@ import AdminAccesosTab from './AdminAccesosTab'
 import { descargarCSV, descargarJSON, fechaHoyArchivo } from './exportUtils'
 import './AdminPanel.css'
 
-const ROLES = ['estudiante', 'docente', 'servicio', 'soporte', 'administrativo', 'admin']
-const ETIQUETAS_ROL = { estudiante: 'Estudiante', docente: 'Docente', servicio: 'Servicio Social', soporte: 'Soporte Técnico', administrativo: 'Administrativo UTJ', admin: 'Admin', superadmin: 'Super Admin' }
-const ETIQUETAS_CORTAS = { estudiante: 'Estu', docente: 'Doc', servicio: 'Serv', soporte: 'Sop', administrativo: 'Admini', admin: 'Admin', superadmin: 'S.Admin' }
-const COLORES_ROL = { estudiante: '#2e7d32', docente: '#1565c0', servicio: '#6d28d9', soporte: '#00763c', administrativo: '#e65100', admin: '#c62828', superadmin: '#b71c1c' }
+const ROLES = ['estudiante', 'docente', 'servicio', 'soporte', 'administrativo', 'mantenimiento', 'admin']
+const ETIQUETAS_ROL = { estudiante: 'Estudiante', docente: 'Docente', servicio: 'Servicio Social', soporte: 'Soporte Técnico', administrativo: 'Administrativo UTJ', mantenimiento: 'Mantenimiento', admin: 'Admin', superadmin: 'Superusuario' }
+const ETIQUETAS_CORTAS = { estudiante: 'Estu', docente: 'Doc', servicio: 'Serv', soporte: 'Sop', administrativo: 'Admini', mantenimiento: 'Mant', admin: 'Admin', superadmin: 'Super' }
+const COLORES_ROL = { estudiante: '#2e7d32', docente: '#1565c0', servicio: '#6d28d9', soporte: '#00763c', administrativo: '#e65100', mantenimiento: '#f97316', admin: '#c62828', superadmin: '#b71c1c' }
 
 // ── Helpers e Inteligencia de Parseo para PDF y Texto ──
 

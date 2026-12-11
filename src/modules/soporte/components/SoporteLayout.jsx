@@ -7,8 +7,8 @@ import {
   Repeat,
   MessageSquare,
   Wrench,
-  AlertTriangle,
   Monitor,
+  Projector,
   FileSpreadsheet,
   Bell,
   BellRing,
@@ -24,13 +24,18 @@ import {
 import Toast from './Toast';
 import '../styles/soporte.css';
 
+const SERVICIO_NAV_ITEMS = [
+  { to: '/soporte', end: true, label: 'Mi Dashboard KPIs', icon: LayoutDashboard },
+  { to: '/soporte/tickets', label: 'Tickets y Asignaciones', icon: CheckSquare },
+];
+
 const NAV_ITEMS = [
   { to: '/soporte', end: true, label: 'Dashboard KPIs', icon: LayoutDashboard },
   { to: '/soporte/eventos', label: 'Eventos del mes', icon: CalendarDays },
-  { to: '/soporte/asignaciones', label: 'Asignaciones', icon: CheckSquare },
+  { to: '/soporte/tickets', label: 'Tickets y Asignaciones', icon: CheckSquare },
   { to: '/soporte/recurrentes', label: 'Tareas Recurrentes', icon: Repeat },
-  { to: '/soporte/fallas', label: 'Fallas (Tickets)', icon: AlertTriangle },
   { to: '/soporte/laboratorios', label: 'Laboratorios', icon: Monitor },
+  { to: '/soporte/multimedia', label: 'Dispositivos Multimedia', icon: Projector, badgeText: 'Exp' },
   { to: '/soporte/bitacoras', label: 'Bitácoras', icon: FileSpreadsheet },
   { to: '/soporte/mantenimiento', label: 'Mantenimiento', icon: Wrench },
   { to: '/soporte/quejas', label: 'Quejas y Sugerencias', icon: MessageSquare },
@@ -39,10 +44,11 @@ const NAV_ITEMS = [
 const PAGE_TITLES = {
   '/soporte': 'Dashboard / KPIs de Soporte',
   '/soporte/eventos': 'Eventos del Mes',
-  '/soporte/asignaciones': 'Asignaciones de Tareas',
+  '/soporte/tickets': 'Tickets y Asignaciones (Pizarra / Lista)',
+  '/soporte/fallas': 'Tickets y Asignaciones (Pizarra / Lista)',
   '/soporte/recurrentes': 'Tareas Recurrentes (Checklist Diario)',
-  '/soporte/fallas': 'Pizarra de Fallas (Tickets)',
-  '/soporte/laboratorios': 'Laboratorios y Mapa de PCs',
+  '/soporte/laboratorios': 'Laboratorios por Niveles y Mapa de PCs',
+  '/soporte/multimedia': 'Dispositivos Multimedia (Experimental)',
   '/soporte/bitacoras': 'Bitácoras de Laboratorios (Captura y Estadísticas)',
   '/soporte/mantenimiento': 'Reportes a Mantenimiento Institucional',
   '/soporte/quejas': 'Quejas y Sugerencias',
@@ -91,7 +97,6 @@ export default function SoporteLayout() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const openTicketsCount = tickets.filter((t) => t.status !== 'DONE').length;
-  const pendingTasksCount = tasks.filter((t) => t.estatus !== 'Concluido').length;
 
   const now = new Date();
   const mesActualPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -140,7 +145,13 @@ export default function SoporteLayout() {
     );
   };
 
-  const pageTitle = PAGE_TITLES[location.pathname] || 'Panel de Soporte Técnico';
+  const esServicio = usuario?.rol === 'servicio';
+  const navItemsActivos = esServicio ? SERVICIO_NAV_ITEMS : NAV_ITEMS;
+  const pageTitle = esServicio
+    ? (location.pathname.includes('/tickets') || location.pathname.includes('/fallas')
+        ? 'Mis Tickets y Asignaciones'
+        : 'Mi Dashboard KPIs — Servicio Social')
+    : (PAGE_TITLES[location.pathname] || 'Panel de Soporte Técnico');
 
   return (
     <div className="soporte-shell">
@@ -157,18 +168,16 @@ export default function SoporteLayout() {
           </div>
 
           <nav className="soporte-sidebar-nav" aria-label="Navegación de soporte técnico">
-            {NAV_ITEMS.map((item) => {
+            {navItemsActivos.map((item) => {
               const Icon = item.icon;
               const badgeCount =
-                item.to === '/soporte/fallas'
+                item.to === '/soporte/tickets'
                   ? openTicketsCount
-                  : item.to === '/soporte/asignaciones'
-                    ? pendingTasksCount
-                    : item.to === '/soporte/recurrentes'
-                      ? recurrentesPendHoy
-                      : item.to === '/soporte/eventos'
-                        ? eventosMesCount
-                        : 0;
+                  : item.to === '/soporte/recurrentes'
+                    ? recurrentesPendHoy
+                    : item.to === '/soporte/eventos'
+                      ? eventosMesCount
+                      : 0;
               return (
                 <NavLink
                   key={item.to}
@@ -179,6 +188,9 @@ export default function SoporteLayout() {
                   <Icon className="soporte-nav-icon" size={18} />
                   <span>{item.label}</span>
                   {badgeCount > 0 && <span className="soporte-nav-badge">{badgeCount}</span>}
+                  {badgeCount === 0 && item.badgeText && (
+                    <span className="soporte-nav-badge soporte-nav-badge--exp">{item.badgeText}</span>
+                  )}
                 </NavLink>
               );
             })}
@@ -186,7 +198,7 @@ export default function SoporteLayout() {
 
           <div className="soporte-sidebar-footer">
             <span className="soporte-role-pill">
-              Rol: {usuario?.rol === 'superadmin' ? 'Super Admin' : usuario?.rol === 'admin' ? 'Admin / Ingeniero' : usuario?.rol || 'Soporte'}
+              Rol: {usuario?.rol === 'superadmin' ? 'Superusuario' : usuario?.rol === 'admin' ? 'Superior / Admin' : usuario?.rol || 'Soporte'}
             </span>
           </div>
         </aside>

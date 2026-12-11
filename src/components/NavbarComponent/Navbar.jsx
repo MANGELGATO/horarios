@@ -8,8 +8,9 @@ const ETIQUETAS_ROL = {
   servicio: 'Servicio Social',
   soporte: 'Soporte Técnico',
   administrativo: 'Administrativo UTJ',
+  mantenimiento: 'Mantenimiento',
   admin: 'Admin',
-  superadmin: 'Super Admin',
+  superadmin: 'Superusuario',
 }
 
 function AvatarUser({ foto, nombre }) {

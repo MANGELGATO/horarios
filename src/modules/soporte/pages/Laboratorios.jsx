@@ -34,6 +34,23 @@ import { appConfirm } from '../../../utils/dialog';
 
 const PC_STATUSES = ['Operativa', 'Mantenimiento', 'Con falla', 'Fuera de servicio'];
 
+const NIVELES_EDIFICIO = [
+  { id: 'Todos', label: 'Todos los niveles' },
+  { id: 'PB', label: 'PB' },
+  { id: 'Piso M', label: 'Piso M' },
+  { id: 'Piso 1', label: 'Piso 1' },
+  { id: 'Piso 5', label: 'Piso 5' },
+];
+
+function getNivelLab(lab) {
+  const texto = `${lab.codigo || ''} ${lab.nombre || ''} ${lab.ubicacion || ''}`.toUpperCase();
+  if (/\bPB\d*\b|PLANTA BAJA/.test(texto)) return 'PB';
+  if (/\bM\d+\b|MEZZANINE|PISO M/.test(texto)) return 'Piso M';
+  if (/\b5\d{2}\b|PISO 5/.test(texto)) return 'Piso 5';
+  if (/\b1\d{2}\b|PISO 1/.test(texto)) return 'Piso 1';
+  return 'PB';
+}
+
 const getStatusKey = (estado) => {
   switch (estado) {
     case 'Operativa':
@@ -154,7 +171,7 @@ const defaultLabForm = {
 export default function Laboratorios() {
   const navigate = useNavigate();
   const {
-    esAdminSoporte,
+    esSuperusuario,
     labs,
     horariosDinamicos,
     simulacion,
@@ -163,6 +180,7 @@ export default function Laboratorios() {
   } = useSoporte();
 
   const [selectedLabId, setSelectedLabId] = useState(null);
+  const [nivelActivo, setNivelActivo] = useState('Todos');
   const [searchTerm, setSearchTerm] = useState('');
   const [pcSearchTerm, setPcSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todas');
@@ -192,12 +210,18 @@ export default function Laboratorios() {
   const selectedPc = selectedLab?.pcs?.find((p) => p.id === selectedPcId) || null;
 
   const filteredLabs = labs.filter((lab) => {
+    if (nivelActivo !== 'Todos' && getNivelLab(lab) !== nivelActivo) return false;
     const q = searchTerm.toLowerCase().trim();
     if (!q) return true;
     return [lab.nombre, lab.codigo, lab.especialidad, lab.ubicacion, lab.responsable].some((v) =>
       (v || '').toLowerCase().includes(q)
     );
   });
+
+  const conteosNivel = NIVELES_EDIFICIO.reduce((acc, niv) => {
+    acc[niv.id] = niv.id === 'Todos' ? labs.length : labs.filter((l) => getNivelLab(l) === niv.id).length;
+    return acc;
+  }, {});
 
   const totalPcsGlobal = labs.reduce((acc, lab) => acc + (lab.pcs?.length || 0), 0);
   const totalOperativasGlobal = labs.reduce(
@@ -511,13 +535,13 @@ export default function Laboratorios() {
               <Plus size={15} />
               Añadir PC
             </button>
-            {esAdminSoporte && (
+            {esSuperusuario && (
               <button
                 type="button"
                 className="btn btn-outline"
                 style={{ color: 'var(--sp-status-alta)' }}
                 onClick={() => handleDeleteLab(selectedLab)}
-                title="Eliminar laboratorio"
+                title="Eliminar laboratorio (Superusuario)"
               >
                 <Trash2 size={15} />
               </button>
@@ -817,12 +841,12 @@ export default function Laboratorios() {
                             pc: `${selectedPc.etiqueta} (${selectedPc.qrNumero})`,
                           });
                           setSelectedPcId(null);
-                          navigate(`/soporte/fallas?${params.toString()}`);
+                          navigate(`/soporte/tickets?${params.toString()}`);
                         }}
                       >
                         <AlertTriangle size={14} /> Abrir Ticket
                       </button>
-                      {esAdminSoporte && (
+                      {esSuperusuario && (
                         <button
                           type="button"
                           className="btn btn-outline"
@@ -1101,7 +1125,30 @@ export default function Laboratorios() {
         </div>
       </div>
 
-      <div className="labs-grid">
+      <div className="labs-level-tabs" role="tablist" aria-label="Filtrar laboratorios por nivel">
+        {NIVELES_EDIFICIO.map((niv) => (
+          <button
+            key={niv.id}
+            type="button"
+            role="tab"
+            aria-selected={nivelActivo === niv.id}
+            className={`labs-level-tab ${nivelActivo === niv.id ? 'active' : ''}`}
+            onClick={() => setNivelActivo(niv.id)}
+          >
+            <span>{niv.label}</span>
+            <span className="labs-level-tab__count">{conteosNivel[niv.id] || 0}</span>
+          </button>
+        ))}
+      </div>
+
+      {filteredLabs.length === 0 ? (
+        <div className="card rec-empty">
+          <Building2 size={34} style={{ color: 'var(--mc-primary)' }} />
+          <h3>Sin laboratorios en {nivelActivo}</h3>
+          <p>No se encontraron laboratorios registrados en este nivel con el filtro actual.</p>
+        </div>
+      ) : (
+        <div className="labs-grid">
         {filteredLabs.map((lab) => {
           const stats = getLabStats(lab);
           const total = stats.total || 1;
@@ -1168,11 +1215,6 @@ export default function Laboratorios() {
             </button>
           );
         })}
-      </div>
-
-      {filteredLabs.length === 0 && (
-        <div className="card" style={{ textAlign: 'center', color: 'var(--sp-text-secondary)', padding: '2.5rem' }}>
-          No se encontraron laboratorios registrados.
         </div>
       )}
 

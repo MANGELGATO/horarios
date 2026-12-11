@@ -52,8 +52,11 @@ function sortByCreatedOrFolio(items) {
 }
 
 export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupacion, systemConfig, children }) {
-  const esAdminSoporte = usuario?.rol === 'admin' || usuario?.rol === 'superadmin';
+  const esSuperusuario = usuario?.rol === 'superadmin';
+  const esAdminSoporte = usuario?.rol === 'admin' || esSuperusuario;
+  const esSuperiorSoporte = esAdminSoporte;
   const esSoporte = esAdminSoporte || usuario?.rol === 'soporte' || usuario?.rol === 'servicio';
+  const esOperativoSoporte = esSoporte && !esSuperiorSoporte;
 
   const [tasks, setTasks] = useState([]);
   const [tickets, setTickets] = useState([]);
@@ -64,6 +67,9 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
   const [bitacoras, setBitacoras] = useState([]);
   const [recurrentes, setRecurrentes] = useState([]);
   const [recurrentesChecks, setRecurrentesChecks] = useState([]);
+  const [multimedia, setMultimedia] = useState([]);
+  const [notificacionesSuperiores, setNotificacionesSuperiores] = useState([]);
+  const [prestamosLista, setPrestamosLista] = useState([]);
   const [prestamosActivos, setPrestamosActivos] = useState(0);
   const [bitacoraTotal, setBitacoraTotal] = useState(0);
 
@@ -178,14 +184,33 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
         },
         handleFallback('recurrentesChecks', setRecurrentesChecks, [])
       ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.multimedia,
+        (items) => {
+          setMultimedia(
+            [...items].sort((a, b) => (a.codigo || a.nombre || '').localeCompare(b.codigo || b.nombre || '', 'es'))
+          );
+          markLoaded();
+        },
+        handleFallback('multimedia', setMultimedia, [])
+      ),
+      subscribeSoporteCollection(
+        SOPORTE_COLLECTIONS.notificaciones,
+        (items) => {
+          setNotificacionesSuperiores(sortByCreatedOrFolio(items));
+          markLoaded();
+        },
+        handleFallback('notificaciones', setNotificacionesSuperiores, [])
+      ),
     ];
 
     // Métricas cruzadas desde horarios (préstamos activos y bitácoras)
     const unsubPrestamos = onSnapshot(
       query(collection(db, 'prestamos_proyectores')),
       (snap) => {
-        const activos = snap.docs.filter((d) => {
-          const data = d.data();
+        const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setPrestamosLista(docs);
+        const activos = docs.filter((data) => {
           const aprobado = (data.estadoAprobacion || 'aprobado') === 'aprobado';
           return aprobado && data.estado !== 'devuelto' && data.estatus !== 'devuelto' && !data.devuelto;
         }).length;
@@ -213,12 +238,14 @@ export function SoporteProvider({ usuario, horariosDinamicos, simulacion, ocupac
 function taskStatusToTicket(estatus = 'Pendiente') {
   const s = String(estatus).toLowerCase();
   if (s === 'concluido') return 'DONE';
+  if (s === 'por validar') return 'REVIEW';
   if (s === 'en proceso') return 'IN_PROGRESS';
   return 'TODO';
 }
 
 function ticketStatusToTask(status = 'TODO') {
   if (status === 'DONE') return 'Concluido';
+  if (status === 'REVIEW') return 'Por validar';
   if (status === 'IN_PROGRESS') return 'En proceso';
   return 'Pendiente';
 }
@@ -790,6 +817,145 @@ function ticketStatusToTask(status = 'TODO') {
     toast(`Se agregaron ${faltantes.length} rutinas diarias base`, 'success');
   }, [recurrentes, modoLocal, usuario]);
 
+  // ── Notificación automática a superiores / Superusuario al crear tarea/ticket operativo ──
+  const notificarSuperiores = useCallback(
+    async ({ titulo, mensaje, tipo = 'pendiente_asignacion', referenciaId = '' }) => {
+      const payload = {
+        titulo,
+        mensaje,
+        tipo,
+        referenciaId,
+        creadoPor: usuario?.nombre || usuario?.email || 'Soporte',
+        creadoPorEmail: usuario?.email || '',
+        leida: false,
+        createdAtMs: Date.now(),
+      };
+      if (modoLocal) {
+        const next = [{ id: `local-notif-${Date.now()}`, ...payload }, ...notificacionesSuperiores];
+        setNotificacionesSuperiores(next);
+        writeLocalFallback('notificaciones', next);
+      } else {
+        try {
+          await addSoporteDoc(SOPORTE_COLLECTIONS.notificaciones, payload);
+        } catch (err) {
+          console.warn('[Soporte] No se pudo registrar notificación a superiores:', err);
+        }
+      }
+      window.dispatchEvent(
+        new CustomEvent('soporte-notification', {
+          detail: { text: `${titulo}: ${mensaje}` },
+        })
+      );
+    },
+    [modoLocal, notificacionesSuperiores, usuario]
+  );
+
+  const marcarNotificacionLeida = useCallback(
+    async (id) => {
+      if (modoLocal) {
+        const next = notificacionesSuperiores.map((n) => (n.id === id ? { ...n, leida: true } : n));
+        setNotificacionesSuperiores(next);
+        writeLocalFallback('notificaciones', next);
+      } else {
+        await updateSoporteDoc(SOPORTE_COLLECTIONS.notificaciones, id, { leida: true });
+      }
+    },
+    [modoLocal, notificacionesSuperiores]
+  );
+
+  // ── Notas de seguimiento inmutables (append-only, sin borrado por agentes) ──
+  const agregarNotaSeguimiento = useCallback(
+    async (source, recordId, texto) => {
+      const limpio = String(texto || '').trim();
+      if (!limpio) return;
+      const ahora = new Date();
+      const notaObj = {
+        id: `nota-${Date.now()}`,
+        autor: usuario?.nombre || usuario?.email || 'Soporte',
+        autorEmail: usuario?.email || '',
+        autorRol: usuario?.rol || 'soporte',
+        fecha: ahora.toLocaleDateString('es-MX'),
+        hora: ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }),
+        texto: limpio,
+      };
+
+      if (source === 'ticket') {
+        const tk = tickets.find((x) => x.id === recordId);
+        const prevNotes = Array.isArray(tk?.seguimiento) ? tk.seguimiento : [];
+        const nextNotes = [...prevNotes, notaObj];
+        await actualizarTicket(recordId, { seguimiento: nextNotes, queSeRealizo: limpio });
+        if (tk?.linkedTaskId) {
+          updateSoporteDoc(SOPORTE_COLLECTIONS.tareas, tk.linkedTaskId, { seguimiento: nextNotes }).catch(() => {});
+        }
+      } else {
+        const t = tasks.find((x) => x.id === recordId);
+        const prevNotes = Array.isArray(t?.seguimiento) ? t.seguimiento : [];
+        const nextNotes = [...prevNotes, notaObj];
+        await actualizarTarea(recordId, { seguimiento: nextNotes, queSeRealizo: limpio });
+        if (t?.linkedTicketId) {
+          updateSoporteDoc(SOPORTE_COLLECTIONS.tickets, t.linkedTicketId, { seguimiento: nextNotes }).catch(() => {});
+        }
+      }
+    },
+    [usuario, tickets, tasks, actualizarTicket, actualizarTarea]
+  );
+
+  // ── CRUD Experimental: Dispositivos Multimedia ──
+  const crearMultimedia = useCallback(
+    async (equipo) => {
+      const payload = {
+        codigo: equipo.codigo || `MM-${String(multimedia.length + 1).padStart(3, '0')}`,
+        nombre: equipo.nombre || '',
+        tipo: equipo.tipo || 'Proyector',
+        marcaModelo: equipo.marcaModelo || '',
+        numeroSerie: equipo.numeroSerie || '',
+        estado: equipo.estado || 'Disponible',
+        ubicacionActual: equipo.ubicacionActual || 'Oficina Soporte',
+        salonSugeridoBase: equipo.salonSugeridoBase || '',
+        pisoBase: equipo.pisoBase || 'Todos',
+        prestamoIdActual: equipo.prestamoIdActual || '',
+        maestroActual: equipo.maestroActual || '',
+        horarioActual: equipo.horarioActual || '',
+        notas: equipo.notas || '',
+        createdAtMs: Date.now(),
+      };
+      if (modoLocal) {
+        const next = [...multimedia, { id: `local-mm-${Date.now()}`, ...payload }];
+        setMultimedia(next);
+        writeLocalFallback('multimedia', next);
+      } else {
+        await addSoporteDoc(SOPORTE_COLLECTIONS.multimedia, payload);
+      }
+    },
+    [multimedia, modoLocal]
+  );
+
+  const actualizarMultimedia = useCallback(
+    async (id, cambios) => {
+      if (modoLocal) {
+        const next = multimedia.map((m) => (m.id === id ? { ...m, ...cambios } : m));
+        setMultimedia(next);
+        writeLocalFallback('multimedia', next);
+      } else {
+        await updateSoporteDoc(SOPORTE_COLLECTIONS.multimedia, id, cambios);
+      }
+    },
+    [multimedia, modoLocal]
+  );
+
+  const eliminarMultimedia = useCallback(
+    async (id) => {
+      if (modoLocal) {
+        const next = multimedia.filter((m) => m.id !== id);
+        setMultimedia(next);
+        writeLocalFallback('multimedia', next);
+      } else {
+        await deleteSoporteDoc(SOPORTE_COLLECTIONS.multimedia, id);
+      }
+    },
+    [multimedia, modoLocal]
+  );
+
   const cargarDatosIniciales = useCallback(async () => {
     if (seeding) return;
     setSeeding(true);
@@ -852,7 +1018,10 @@ function ticketStatusToTask(status = 'TODO') {
   const value = useMemo(
     () => ({
       usuario,
+      esSuperusuario,
       esAdminSoporte,
+      esSuperiorSoporte,
+      esOperativoSoporte,
       esSoporte,
       horariosDinamicos,
       simulacion,
@@ -869,6 +1038,9 @@ function ticketStatusToTask(status = 'TODO') {
       bitacoras,
       recurrentes,
       recurrentesChecks,
+      multimedia,
+      notificacionesSuperiores,
+      prestamosLista,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -880,6 +1052,9 @@ function ticketStatusToTask(status = 'TODO') {
       crearTicket,
       actualizarTicket,
       eliminarTicket,
+      agregarNotaSeguimiento,
+      notificarSuperiores,
+      marcarNotificacionLeida,
       guardarLab,
       eliminarLab,
       crearMantenimiento,
@@ -897,11 +1072,17 @@ function ticketStatusToTask(status = 'TODO') {
       eliminarRecurrente,
       guardarCheckRecurrente,
       cargarRutinasSugeridas,
+      crearMultimedia,
+      actualizarMultimedia,
+      eliminarMultimedia,
       cargarDatosIniciales,
     }),
     [
       usuario,
+      esSuperusuario,
       esAdminSoporte,
+      esSuperiorSoporte,
+      esOperativoSoporte,
       esSoporte,
       horariosDinamicos,
       simulacion,
@@ -918,6 +1099,9 @@ function ticketStatusToTask(status = 'TODO') {
       bitacoras,
       recurrentes,
       recurrentesChecks,
+      multimedia,
+      notificacionesSuperiores,
+      prestamosLista,
       prestamosActivos,
       bitacoraTotal,
       cargando,
@@ -929,6 +1113,9 @@ function ticketStatusToTask(status = 'TODO') {
       crearTicket,
       actualizarTicket,
       eliminarTicket,
+      agregarNotaSeguimiento,
+      notificarSuperiores,
+      marcarNotificacionLeida,
       guardarLab,
       eliminarLab,
       crearMantenimiento,
@@ -946,6 +1133,9 @@ function ticketStatusToTask(status = 'TODO') {
       eliminarRecurrente,
       guardarCheckRecurrente,
       cargarRutinasSugeridas,
+      crearMultimedia,
+      actualizarMultimedia,
+      eliminarMultimedia,
       cargarDatosIniciales,
     ]
   );

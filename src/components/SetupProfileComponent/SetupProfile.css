@@ -121,3 +121,119 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+
+.setup-card--wide {
+  max-width: 660px;
+}
+
+.setup-areas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: var(--space-4);
+}
+
+@media (max-width: 560px) {
+  .setup-areas-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.setup-area-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  text-align: left;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.setup-area-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+}
+
+.setup-area-card--selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.setup-area-card__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setup-area-card__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border: 1px solid var(--color-border);
+}
+
+.setup-area-card--blue .setup-area-card__icon { color: var(--mc-blue); }
+.setup-area-card--yellow .setup-area-card__icon { color: #eab308; }
+.setup-area-card--orange .setup-area-card__icon { color: #f97316; }
+
+.setup-area-card__check {
+  color: var(--color-primary);
+}
+
+.setup-area-card strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.setup-area-card span {
+  font-size: 0.77rem;
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.setup-error {
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+  color: var(--mc-danger);
+  text-align: center;
+  font-weight: 600;
+}
+
+.setup-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: var(--space-2);
+}
+
+.setup-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.setup-btn {
+  color: #ffffff;
+}

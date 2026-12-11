@@ -15,6 +15,20 @@ const TIEMPOS_UNIVERSIDAD = [
 const LISTA_MAESTROS = [...new Set(horariosEstaticos.map(h => h.profesor))].filter(Boolean).sort()
 const LISTA_SALONES = [...new Set(horariosEstaticos.map(h => h.salon))].filter(Boolean).sort()
 
+const EQUIPOS_RECURRENTES = [
+  'Proyector',
+  'Cable HDMI',
+  'Adaptador HDMI / VGA / Tipo-C',
+  'Bocinas',
+  'Micrófono',
+  'Laptop',
+  'Extensión eléctrica / Regleta',
+  'Control remoto de proyector',
+  'Pantalla / Tripie',
+  'Kit completo (Proyector + Cable HDMI + Bocinas)',
+  'Otro',
+]
+
 function getDiaActual() {
   const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
   const hoy = dias[new Date().getDay()]
@@ -40,11 +54,21 @@ export default function PrestamoModal({
 }) {
   const hoyStr = new Date().toISOString().split('T')[0]
 
+  const materialInicial = prestamoAEditar?.material || ''
+  const esPresetInicial = materialInicial && EQUIPOS_RECURRENTES.includes(materialInicial) && materialInicial !== 'Otro'
+
+  const [equipoSelect, setEquipoSelect] = useState(
+    !materialInicial ? '' : esPresetInicial ? materialInicial : 'Otro'
+  )
+  const [equipoOtro, setEquipoOtro] = useState(
+    !materialInicial || esPresetInicial ? '' : materialInicial
+  )
+
   const [form, setForm] = useState({
     tipo: prestamoAEditar?.tipo || (esSoporte ? 'fijo' : 'temporal'),
     maestro: prestamoAEditar?.maestro || defaultMaestro || '',
     aula: prestamoAEditar?.aula || '',
-    material: prestamoAEditar?.material || '',
+    material: materialInicial,
     dia: prestamoAEditar?.dia || getDiaActual(),
     fecha: prestamoAEditar?.fecha || hoyStr,
     horaInicio: prestamoAEditar?.horaInicio || TIEMPOS_UNIVERSIDAD[0],
@@ -69,7 +93,8 @@ export default function PrestamoModal({
 
   const handleGuardar = async (e) => {
     e.preventDefault()
-    if (!form.maestro || !form.aula || !form.material) return
+    const materialFinal = (equipoSelect === 'Otro' ? equipoOtro : equipoSelect).trim()
+    if (!form.maestro || !form.aula || !materialFinal) return
 
     setErrorMensaje('')
     setGuardando(true)
@@ -79,7 +104,7 @@ export default function PrestamoModal({
         tipo: form.tipo,
         maestro: form.maestro,
         aula: form.aula,
-        material: form.material.trim(),
+        material: materialFinal,
         dia: diaFinal,
         fecha: form.tipo === 'temporal' ? form.fecha : (prestamoAEditar?.fecha || hoyStr),
         horaInicio: form.horaInicio,
@@ -226,14 +251,14 @@ export default function PrestamoModal({
           </div>
 
           <div className="form-group">
-            <label>Nombre del maestro</label>
+            <label>Solicitante / Maestro</label>
             <select
               className="form-select"
               value={form.maestro}
               onChange={(e) => setForm({ ...form, maestro: e.target.value })}
               required
             >
-              <option value="" disabled>Selecciona un maestro...</option>
+              <option value="" disabled>Selecciona un solicitante...</option>
               {form.maestro && !LISTA_MAESTROS.includes(form.maestro) && (
                 <option value={form.maestro}>{form.maestro}</option>
               )}
@@ -263,14 +288,41 @@ export default function PrestamoModal({
 
           <div className="form-group">
             <label>Equipo / Material</label>
-            <input
-              type="text"
-              className="form-input"
-              value={form.material}
-              onChange={(e) => setForm({ ...form, material: e.target.value })}
+            <select
+              className="form-select"
+              value={equipoSelect}
+              onChange={(e) => {
+                const val = e.target.value
+                setEquipoSelect(val)
+                if (val !== 'Otro') {
+                  setEquipoOtro('')
+                  setForm((prev) => ({ ...prev, material: val }))
+                } else {
+                  setForm((prev) => ({ ...prev, material: equipoOtro }))
+                }
+              }}
               required
-              placeholder="Ej. Proyector Epson #3, Cable HDMI, Bocina..."
-            />
+            >
+              <option value="" disabled>Selecciona el equipo o material...</option>
+              {EQUIPOS_RECURRENTES.map((eq) => (
+                <option key={eq} value={eq}>{eq}</option>
+              ))}
+            </select>
+            {equipoSelect === 'Otro' && (
+              <input
+                type="text"
+                className="form-input"
+                style={{ marginTop: '0.5rem' }}
+                value={equipoOtro}
+                onChange={(e) => {
+                  setEquipoOtro(e.target.value)
+                  setForm((prev) => ({ ...prev, material: e.target.value }))
+                }}
+                required
+                autoFocus
+                placeholder="Especifica exactamente qué equipo o material requieres..."
+              />
+            )}
           </div>
 
           {form.tipo === 'temporal' ? (

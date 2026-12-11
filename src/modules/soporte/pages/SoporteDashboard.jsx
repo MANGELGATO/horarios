@@ -25,6 +25,7 @@ export default function SoporteDashboard() {
   const {
     usuario,
     esAdminSoporte,
+    esSuperiorSoporte,
     tasks,
     tickets,
     labs,
@@ -113,13 +114,14 @@ export default function SoporteDashboard() {
   );
 
   const chartByCategory = useMemo(() => {
+    const sourceList = esSuperiorSoporte ? tasks : myTasks;
     const map = {};
-    tasks.forEach((t) => {
+    sourceList.forEach((t) => {
       const key = (t.categoria || 'Sin categoría').trim();
       map[key] = (map[key] || 0) + 1;
     });
     return Object.entries(map).map(([name, value]) => ({ name, value }));
-  }, [tasks]);
+  }, [tasks, myTasks, esSuperiorSoporte]);
 
   const chartByAssignee = useMemo(() => {
     const map = {};
@@ -245,30 +247,32 @@ export default function SoporteDashboard() {
         </div>
       </div>
 
-      {/* Progreso General de Tareas */}
-      <div>
-        <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', color: 'var(--sp-text-secondary)' }}>
-          Progreso General de Asignaciones
-        </h3>
-        <div className="kpi-grid">
-          <div className="kpi-card card">
-            <h3>Tareas Registradas</h3>
-            <div className="kpi-value">{generalKPIs.total}</div>
-          </div>
-          <div className="kpi-card card kpi-blue">
-            <h3>En Proceso</h3>
-            <div className="kpi-value">{generalKPIs.inProcess}</div>
-          </div>
-          <div className="kpi-card card kpi-yellow">
-            <h3>Pendientes / Espera</h3>
-            <div className="kpi-value">{generalKPIs.pending}</div>
-          </div>
-          <div className="kpi-card card kpi-green">
-            <h3>Tareas Concluidas</h3>
-            <div className="kpi-value">{generalKPIs.completed}</div>
+      {/* Progreso General de Tareas (oculto para agentes operativos) */}
+      {esSuperiorSoporte && (
+        <div>
+          <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', color: 'var(--sp-text-secondary)' }}>
+            Progreso General de Asignaciones
+          </h3>
+          <div className="kpi-grid">
+            <div className="kpi-card card">
+              <h3>Tareas Registradas</h3>
+              <div className="kpi-value">{generalKPIs.total}</div>
+            </div>
+            <div className="kpi-card card kpi-blue">
+              <h3>En Proceso</h3>
+              <div className="kpi-value">{generalKPIs.inProcess}</div>
+            </div>
+            <div className="kpi-card card kpi-yellow">
+              <h3>Pendientes / Espera</h3>
+              <div className="kpi-value">{generalKPIs.pending}</div>
+            </div>
+            <div className="kpi-card card kpi-green">
+              <h3>Tareas Concluidas</h3>
+              <div className="kpi-value">{generalKPIs.completed}</div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Progreso Individual */}
       <div>
@@ -298,7 +302,7 @@ export default function SoporteDashboard() {
       {/* Gráficas */}
       <div className="charts-container">
         <div className="chart-card card">
-          <h3>Distribución de Tareas por Categoría</h3>
+          <h3>{esSuperiorSoporte ? 'Distribución de Tareas por Categoría' : 'Mis Tareas por Categoría'}</h3>
           <div className="chart-wrapper">
             {chartByCategory.length === 0 ? (
               <p style={{ color: 'var(--sp-text-secondary)', fontSize: '0.86rem' }}>
@@ -327,29 +331,31 @@ export default function SoporteDashboard() {
           </div>
         </div>
 
-        <div className="chart-card card">
-          <h3>Carga de Trabajo por Responsable</h3>
-          <div className="chart-wrapper">
-            {chartByAssignee.length === 0 ? (
-              <p style={{ color: 'var(--sp-text-secondary)', fontSize: '0.86rem' }}>
-                Sin asignaciones registradas aún.
-              </p>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartByAssignee} margin={{ top: 10, right: 16, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="Pendiente" stackId="a" fill="#dedf40" />
-                  <Bar dataKey="Proceso" stackId="a" fill="#00bbcb" />
-                  <Bar dataKey="Concluido" stackId="a" fill="#62cb5c" />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+        {esSuperiorSoporte && (
+          <div className="chart-card card">
+            <h3>Carga de Trabajo por Responsable</h3>
+            <div className="chart-wrapper">
+              {chartByAssignee.length === 0 ? (
+                <p style={{ color: 'var(--sp-text-secondary)', fontSize: '0.86rem' }}>
+                  Sin asignaciones registradas aún.
+                </p>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartByAssignee} margin={{ top: 10, right: 16, left: -10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="Pendiente" stackId="a" fill="#dedf40" />
+                    <Bar dataKey="Proceso" stackId="a" fill="#00bbcb" />
+                    <Bar dataKey="Concluido" stackId="a" fill="#62cb5c" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
