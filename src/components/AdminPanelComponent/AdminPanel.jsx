@@ -2,8 +2,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, deleteDoc, writeBatch, addDoc } from 'firebase/firestore'
+import { collection, query, orderBy, onSnapshot, getDocs, doc, updateDoc, deleteDoc, writeBatch, addDoc } from 'firebase/firestore'
 import { db, eliminarSolicitudEquipo, autorizarCorreo, eliminarCorreoAutorizado } from '../../firebase'
+import { saveSystemConfig } from '../../services/configService'
 import { notificarApp } from '../../utils/notifications'
 import { appAlert, appConfirm } from '../../utils/dialog'
 import AdminConfigTab from './AdminConfigTab'
@@ -580,9 +581,10 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   const [filtroCarrera, setFiltroCarrera] = useState('Todas')
   const [filtroTurno, setFiltroTurno] = useState('Todos')
   const [filtroSalon, setFiltroSalon] = useState('Todos')
+  const [filtroBloqueMixto, setFiltroBloqueMixto] = useState('Todos')
   const [busqueda, setBusqueda] = useState('')
 
-  useEffect(() => { setPaginaHorarios(1) }, [filtroCarrera, filtroTurno, filtroSalon, busqueda])
+  useEffect(() => { setPaginaHorarios(1) }, [filtroCarrera, filtroTurno, filtroSalon, filtroBloqueMixto, busqueda])
 
   // ── Estados para el Importador Inteligente (PDF & Texto) ──
   const [modalImportarAbierto, setModalImportarAbierto] = useState(false)
@@ -843,6 +845,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
     dia: 'Lunes',
     diaVirtual: '',
     bloque: 1,
+    bloqueMixto: 1,
     materia: '',
     profesor: '',
     salon: 'Aula 501',
@@ -871,6 +874,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
       dia: 'Lunes',
       diaVirtual: '',
       bloque: 1,
+      bloqueMixto: filtroBloqueMixto === '2' ? 2 : 1,
       materia: '',
       profesor: '',
       salon: opcionesCRUD.salones[0] || 'Aula 501',
@@ -888,6 +892,7 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
       dia: clase.dia || 'Lunes',
       diaVirtual: clase.diaVirtual || '',
       bloque: Number(clase.bloque) || 1,
+      bloqueMixto: Number(clase.bloqueMixto) === 2 ? 2 : 1,
       materia: clase.materia || '',
       profesor: clase.profesor || '',
       salon: clase.salon || '',
@@ -923,7 +928,8 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
         salonLabel: formClase.salon,
         proyector: formClase.proyector || '',
         proyectorAsignado: formClase.proyector || '',
-        requiereProyector: !!formClase.proyector
+        requiereProyector: !!formClase.proyector,
+        ...(planAdminHorarios === 'mixta' ? { bloqueMixto: Number(formClase.bloqueMixto) === 2 ? 2 : 1 } : {})
       }
 
       if (claseEdicion) {
@@ -959,64 +965,85 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
   }
 
   const inicializarSemilla = async () => {
+    const [{ horarios: horariosNormal2027A }, { horariosMixto: horariosMixto2027A }] = await Promise.all([
+      import('../../data/horarios2027A'),
+      import('../../data/horariosMixto'),
+    ])
+
     const ok = await appConfirm({
-      title: 'Cargar semilla local',
-      message: '¿Seguro que deseas inicializar Firestore con los horarios estáticos de semilla?\n\nEsto creará todas las clases en la base de datos.',
-      confirmText: 'Sí, cargar semilla',
+      title: 'Sincronizar Ciclo 2027A en Firestore',
+      message:
+        `¿Deseas reemplazar las colecciones de horarios en Firestore con el vaciado verificado del Ciclo 2027A?\n\n` +
+        `• Plan Normal (horarios): ${horariosNormal2027A.length} clases\n` +
+        `• Modalidad Mixta (horarios_mixto): ${horariosMixto2027A.length} clases (Bloque 1 y Bloque 2)\n` +
+        `• Ciclo global activo: Ciclo 2027A\n\n` +
+        `Los registros anteriores de ambas colecciones serán reemplazados. Puedes usar "Respaldar JSON" antes si deseas guardar copia.`,
+      confirmText: 'Sí, sincronizar 2027A',
       variant: 'warning',
     })
     if (!ok) return
     setSeeding(true)
-    mostrarMensaje('Iniciando carga de semilla de horarios...')
+    mostrarMensaje('Sincronizando Ciclo 2027A en Firestore...')
     try {
-      const { horarios: staticHorarios } = await import('../../data/horarios')
-      const batchLimit = 500
-      let batch = writeBatch(db)
-      let count = 0
-      let totalCount = 0
+      const BATCH_SIZE = 450
 
-      for (const h of staticHorarios) {
-        const docRef = doc(collection(db, 'horarios'))
-        batch.set(docRef, {
-          carrera: h.carrera,
-          carreraLabel: h.carrera,
-          turno: h.turno,
-          turnoLabel: h.turno,
-          grupo: h.grupo,
-          grupoLabel: h.grupo,
-          dia: h.dia,
-          diaVirtual: h.diaVirtual || '',
-          bloque: Number(h.bloque),
-          bloqueNumero: Number(h.bloque),
-          materia: h.materia,
-          materiaLabel: h.materia,
-          profesor: h.profesor,
-          profesorLabel: h.profesor,
-          salon: h.salon,
-          salonLabel: h.salon,
-          proyector: h.proyector || '',
-          proyectorAsignado: h.proyector || '',
-          requiereProyector: !!h.proyector
-        })
-        count++
-        totalCount++
-
-        if (count === batchLimit) {
-          await batch.commit()
-          batch = writeBatch(db)
-          count = 0
-          mostrarMensaje(`Cargados ${totalCount} de ${staticHorarios.length}...`)
+      const reemplazarColeccion = async (nombreCol, lista, esMixto) => {
+        const snap = await getDocs(collection(db, nombreCol))
+        for (let i = 0; i < snap.docs.length; i += BATCH_SIZE) {
+          const batchDel = writeBatch(db)
+          snap.docs.slice(i, i + BATCH_SIZE).forEach((d) => batchDel.delete(d.ref))
+          await batchDel.commit()
         }
+
+        let subidos = 0
+        for (let i = 0; i < lista.length; i += BATCH_SIZE) {
+          const batchSet = writeBatch(db)
+          const chunk = lista.slice(i, i + BATCH_SIZE)
+          chunk.forEach((h) => {
+            const docRef = doc(collection(db, nombreCol))
+            const payload = {
+              carrera: h.carrera,
+              carreraLabel: h.carrera,
+              turno: h.turno,
+              turnoLabel: h.turno,
+              grupo: h.grupo,
+              grupoLabel: h.grupo,
+              dia: h.dia,
+              diaVirtual: h.diaVirtual || '',
+              bloque: Number(h.bloque),
+              bloqueNumero: Number(h.bloque),
+              materia: h.materia,
+              materiaLabel: h.materia,
+              profesor: h.profesor,
+              profesorLabel: h.profesor,
+              salon: h.salon,
+              salonLabel: h.salon,
+              proyector: h.proyector || '',
+              proyectorAsignado: h.proyector || '',
+              requiereProyector: !!h.proyector,
+              ciclo: '2027A',
+            }
+            if (esMixto) {
+              payload.bloqueMixto = Number(h.bloqueMixto || 1)
+            }
+            batchSet.set(docRef, payload)
+          })
+          await batchSet.commit()
+          subidos += chunk.length
+          mostrarMensaje(`Cargando ${nombreCol}: ${subidos} / ${lista.length}...`)
+        }
+        return subidos
       }
 
-      if (count > 0) {
-        await batch.commit()
-      }
+      const totalNormal = await reemplazarColeccion('horarios', horariosNormal2027A, false)
+      const totalMixto = await reemplazarColeccion('horarios_mixto', horariosMixto2027A, true)
 
-      mostrarMensaje(`¡Semilla inicializada con éxito! ${totalCount} clases cargadas.`)
+      await saveSystemConfig({ ciclo: 'Ciclo 2027A' }, usuario?.email || '')
+
+      mostrarMensaje(`¡Ciclo 2027A sincronizado! ${totalNormal} clases Normal y ${totalMixto} clases Mixta (B1+B2).`)
     } catch (err) {
-      console.error('Error al sembrar horarios:', err)
-      mostrarMensaje('Error al sembrar: ' + err.message)
+      console.error('Error al sincronizar Ciclo 2027A:', err)
+      mostrarMensaje('Error al sincronizar: ' + err.message)
     }
     setSeeding(false)
   }
@@ -1325,6 +1352,10 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
     if (filtroCarrera !== 'Todas' && h.carrera !== filtroCarrera) return false
     if (filtroTurno !== 'Todos' && h.turno !== filtroTurno) return false
     if (filtroSalon !== 'Todos' && h.salon !== filtroSalon) return false
+    if (planAdminHorarios === 'mixta' && filtroBloqueMixto !== 'Todos') {
+      const bm = Number(h.bloqueMixto) || 1
+      if (String(bm) !== filtroBloqueMixto) return false
+    }
     if (busqueda) {
       const b = busqueda.toLowerCase()
       const materia = (h.materia || '').toLowerCase()
@@ -1833,10 +1864,10 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
                   className="admin-btn-reset-global admin-btn-seed"
                   onClick={inicializarSemilla}
                   disabled={seeding}
-                  title="Carga masiva inicial usando datos estáticos si Firestore está vacío"
+                  title="Reemplazar horarios y horarios_mixto en Firestore con el Ciclo 2027A verificado"
                 >
                   <span className="btn-icon"></span>
-                  {seeding ? 'Cargando Semilla...' : 'Cargar Semilla Local'}
+                  {seeding ? 'Sincronizando 2027A...' : 'Sincronizar Ciclo 2027A'}
                 </button>
                 <button
                   className="admin-btn-crear"
@@ -1878,6 +1909,16 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
                 {filtrosSalones.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
+            {planAdminHorarios === 'mixta' && (
+              <div className="admin-filter-group">
+                <label>Bloque Mixto</label>
+                <select value={filtroBloqueMixto} onChange={e => setFiltroBloqueMixto(e.target.value)}>
+                  <option value="Todos">Todos (B1 y B2)</option>
+                  <option value="1">Bloque 1</option>
+                  <option value="2">Bloque 2</option>
+                </select>
+              </div>
+            )}
             <div className="admin-filter-group admin-filter-group--search">
               <label>Buscar Materia / Profesor</label>
               <input
@@ -1895,10 +1936,12 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
               {horariosFiltradosAdmin.length === 0 ? (
                 <div className="admin-tarjeta admin-tarjeta--empty">Sin resultados</div>
               ) : (
-                horariosFiltradosAdmin.slice((paginaHorarios-1)*ITEMS_POR_PAGINA, paginaHorarios*ITEMS_POR_PAGINA).map(h => (
-                  <div key={h.id} className="admin-tarjeta">
+                horariosFiltradosAdmin.slice((paginaHorarios-1)*ITEMS_POR_PAGINA, paginaHorarios*ITEMS_POR_PAGINA).map((h, idx) => (
+                  <div key={h.id || `${h.carrera}-${h.grupo}-${h.dia}-${h.bloque}-${h.bloqueMixto || 0}-${idx}`} className="admin-tarjeta">
                     <div className="admin-tarjeta-header">
-                      <span className="admin-prefs-badge admin-prefs-badge--carrera">{h.carrera} · {h.grupo}</span>
+                      <span className="admin-prefs-badge admin-prefs-badge--carrera">
+                        {h.carrera} · {h.grupo}{planAdminHorarios === 'mixta' ? ` · Bloque ${h.bloqueMixto || 1}` : ''}
+                      </span>
                       <span className="admin-tarjeta-salon">{h.salon}</span>
                     </div>
                     <div className="admin-tarjeta-body">
@@ -1960,12 +2003,19 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
                     No se encontraron clases con los filtros aplicados.
                   </div>
                 ) : (
-                  horariosFiltradosAdmin.slice((paginaHorarios-1)*ITEMS_POR_PAGINA, paginaHorarios*ITEMS_POR_PAGINA).map(h => (
-                    <div key={h.id} className="admin-fila">
+                  horariosFiltradosAdmin.slice((paginaHorarios-1)*ITEMS_POR_PAGINA, paginaHorarios*ITEMS_POR_PAGINA).map((h, idx) => (
+                    <div key={h.id || `${h.carrera}-${h.grupo}-${h.dia}-${h.bloque}-${h.bloqueMixto || 0}-${idx}`} className="admin-fila">
                       <span className="admin-col admin-col--carrera" style={{ flex: '0.8' }}>
                         <span className="admin-prefs-badge admin-prefs-badge--carrera">{h.carrera}</span>
                       </span>
-                      <span className="admin-col admin-col--grupo" style={{ flex: '0.6' }}>{h.grupo}</span>
+                      <span className="admin-col admin-col--grupo" style={{ flex: '0.6' }}>
+                        {h.grupo}
+                        {planAdminHorarios === 'mixta' && (
+                          <span className="admin-prefs-badge" style={{ marginLeft: '4px', background: 'rgba(211, 103, 193, 0.16)', color: 'var(--mc-secondary)' }}>
+                            B{h.bloqueMixto || 1}
+                          </span>
+                        )}
+                      </span>
                       <span className="admin-col admin-col--turno" style={{ flex: '0.8' }}>{h.turno}</span>
                       <span className="admin-col admin-col--dia" style={{ flex: '0.8' }}>
                         {h.dia}
@@ -2176,6 +2226,19 @@ function AdminPanel({ usuario, horariosDinamicos = [], horariosMixto = [], setVi
                   />
                 </div>
               </div>
+
+              {planAdminHorarios === 'mixta' && (
+                <div className="crud-form-group">
+                  <label>Bloque de Modalidad Mixta *</label>
+                  <select
+                    value={formClase.bloqueMixto}
+                    onChange={e => setFormClase(prev => ({ ...prev, bloqueMixto: Number(e.target.value) }))}
+                  >
+                    <option value={1}>Bloque 1 (Primera mitad del cuatrimestre)</option>
+                    <option value={2}>Bloque 2 (Segunda mitad del cuatrimestre)</option>
+                  </select>
+                </div>
+              )}
 
               <div className="crud-modal-footer">
                 <button type="button" className="crud-btn-cancelar" onClick={() => setModalAbierto(false)}>

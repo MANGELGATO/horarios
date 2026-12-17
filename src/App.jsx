@@ -110,6 +110,10 @@ function App() {
   const [planModalidad, setPlanModalidad] = useState(() => {
     return localStorage.getItem('plan-modalidad-horarios') || 'normal'
   })
+  const [bloqueMixto, setBloqueMixto] = useState(() => {
+    const saved = Number(localStorage.getItem('bloque-mixto-horarios'))
+    return saved === 2 ? 2 : 1
+  })
   const [subVistaGeneral, setSubVistaGeneral] = useState('semanal')
   const [claseParaBitacora, setClaseParaBitacora] = useState(null)
   const [systemConfig, setSystemConfig] = useState(DEFAULT_SYSTEM_CONFIG)
@@ -118,6 +122,10 @@ function App() {
   useEffect(() => {
     localStorage.setItem('plan-modalidad-horarios', planModalidad)
   }, [planModalidad])
+
+  useEffect(() => {
+    localStorage.setItem('bloque-mixto-horarios', String(bloqueMixto))
+  }, [bloqueMixto])
 
   useEffect(() => {
     const unsubscribe = subscribeSystemConfig((cfg) => {
@@ -150,6 +158,7 @@ function App() {
         profesor: d.profesor || d.profesorLabel || '',
         salon: d.salon || d.salonLabel || '',
         proyector: d.proyector || d.proyectorAsignado || '',
+        ...(d.bloqueMixto != null ? { bloqueMixto: Number(d.bloqueMixto) } : {}),
       }
     }
 
@@ -183,7 +192,16 @@ function App() {
 
   const horariosNormalFuente = horariosFirestore || horariosEstaticos
   const horariosMixtoFuente = horariosMixtoFirestore || horariosMixtoEstaticos
-  const fuenteHorarios = planModalidad === 'mixta' ? horariosMixtoFuente : horariosNormalFuente
+  const horariosMixtoB1 = useMemo(
+    () => horariosMixtoFuente.filter((h) => (Number(h.bloqueMixto) || 1) === 1),
+    [horariosMixtoFuente]
+  )
+  const horariosMixtoB2 = useMemo(
+    () => horariosMixtoFuente.filter((h) => Number(h.bloqueMixto) === 2),
+    [horariosMixtoFuente]
+  )
+  const horariosMixtoActivo = bloqueMixto === 2 ? horariosMixtoB2 : horariosMixtoB1
+  const fuenteHorarios = planModalidad === 'mixta' ? horariosMixtoActivo : horariosNormalFuente
 
   const horariosDinamicos = useMemo(() => {
     const arr = fuenteHorarios.map(h => ({ ...h }))
@@ -600,8 +618,12 @@ function App() {
                 <ModalidadSwitch
                   planModalidad={planModalidad}
                   onChangePlan={setPlanModalidad}
+                  bloqueMixto={bloqueMixto}
+                  onChangeBloqueMixto={setBloqueMixto}
                   totalNormal={horariosNormalFuente.length}
                   totalMixto={horariosMixtoFuente.length}
+                  totalMixtoB1={horariosMixtoB1.length}
+                  totalMixtoB2={horariosMixtoB2.length}
                   esAdmin={esAdmin}
                   onIrAdminHorarios={() => navigate('/admin/horarios')}
                 />
@@ -847,6 +869,7 @@ function App() {
                     horariosNormal={horariosNormalFuente}
                     horariosMixto={horariosMixtoFuente}
                     planInicial={planModalidad}
+                    bloqueMixtoInicial={bloqueMixto}
                     systemConfig={systemConfig}
                     onVolver={() => navigate('/tabla')}
                   />

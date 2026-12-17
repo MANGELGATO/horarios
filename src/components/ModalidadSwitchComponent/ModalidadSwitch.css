@@ -98,6 +98,10 @@
   color: #ffffff;
 }
 
+.modalidad-segmented--bloque {
+  border-color: rgba(211, 103, 193, 0.35);
+}
+
 .modalidad-bar__import-btn {
   padding: 0.42rem 0.85rem;
   border-radius: var(--radius-sm);

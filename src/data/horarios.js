@@ -221,6 +221,7 @@ export const getTurnoActual = (simulacion) => {
 };
 
 export const getPiso = (salon) => {
+  if (!salon) return 'Otro'
   const ultimo = salon.split(' ').pop()
   if (ultimo.startsWith('PB')) return 'Planta Baja'
   if (ultimo.startsWith('M')) return 'Mezzanine'
@@ -1562,7 +1563,7 @@ const rawHorarios = [
   { carrera: "IEVND", turno: "Vespertino", grupo: "10A", diaVirtual: "Martes", dia: "Viernes", bloque: 4, materia: "Programación de aplicaciones web progresivas", profesor: "Brandon Javier Devora Lucio", salon: "Laboratorio 503" },
   { carrera: "IEVND", turno: "Vespertino", grupo: "10A", diaVirtual: "Martes", dia: "Viernes", bloque: 5, materia: "Programación de aplicaciones web progresivas", profesor: "Brandon Javier Devora Lucio", salon: "Laboratorio 503" },
 ];
-import { horarios as nuevosHorarios } from './horarios2026C.js';
+import { horarios as nuevosHorarios } from './horarios2027A.js';
 
 export const horarios = nuevosHorarios.map(h => {
   if (h.carrera && (h.carrera.toUpperCase() === 'ENVD' || h.carrera.toUpperCase() === 'IEVND')) {

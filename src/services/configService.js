@@ -4,7 +4,7 @@ import { SOPORTE_CATEGORY_ASSIGNEES, SOPORTE_TEAM } from '../modules/soporte/dat
 
 export const DEFAULT_SYSTEM_CONFIG = {
   nombreSistema: 'Sistema Integral UTJ-CCD',
-  ciclo: 'Ciclo 2026C',
+  ciclo: 'Ciclo 2027A',
   avisoActivo: false,
   avisoTexto: '',
   avisoTipo: 'info', // 'info' | 'warning' | 'success'

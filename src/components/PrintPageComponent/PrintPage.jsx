@@ -38,13 +38,15 @@ function PrintPage({
   horariosNormal = [],
   horariosMixto = [],
   planInicial = 'normal',
+  bloqueMixtoInicial = 1,
   systemConfig,
   onVolver,
 }) {
   const [modoDoc, setModoDoc] = useState('tabloides') // 'tabloides' | 'grupo' | 'docente' | 'qr'
   const [planPrint, setPlanPrint] = useState(planInicial)
+  const [bloqueMixtoPrint, setBloqueMixtoPrint] = useState(bloqueMixtoInicial === 2 ? 2 : 1)
   const [tamanoPapel, setTamanoPapel] = useState('tabloide') // 'tabloide' | 'carta'
-  const [cicloTexto, setCicloTexto] = useState(() => systemConfig?.ciclo || 'Ciclo 2026C')
+  const [cicloTexto, setCicloTexto] = useState(() => systemConfig?.ciclo || 'Ciclo 2027A')
   const [zoomIdx, setZoomIdx] = useState(1) // 55% por defecto
   const [generandoPdf, setGenerandoPdf] = useState(false)
 
@@ -97,8 +99,12 @@ function PrintPage({
     return unsub
   }, [])
 
-  const horariosActivos = planPrint === 'mixta' ? horariosMixto : horariosNormal
-  const planLabel = planPrint === 'mixta' ? 'Modalidad Mixta' : 'Plan Normal'
+  const horariosMixtoBloque = useMemo(
+    () => horariosMixto.filter((h) => (Number(h.bloqueMixto) || 1) === bloqueMixtoPrint),
+    [horariosMixto, bloqueMixtoPrint]
+  )
+  const horariosActivos = planPrint === 'mixta' ? horariosMixtoBloque : horariosNormal
+  const planLabel = planPrint === 'mixta' ? `Modalidad Mixta · Bloque ${bloqueMixtoPrint}` : 'Plan Normal'
 
   const salonesDisponibles = useMemo(
     () => [...new Set(horariosActivos.map((h) => h.salon).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
@@ -312,6 +318,24 @@ function PrintPage({
                   Modalidad Mixta
                 </button>
               </div>
+              {planPrint === 'mixta' && (
+                <div className="print-segmented" style={{ marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    className={bloqueMixtoPrint === 1 ? 'active' : ''}
+                    onClick={() => setBloqueMixtoPrint(1)}
+                  >
+                    Bloque 1
+                  </button>
+                  <button
+                    type="button"
+                    className={bloqueMixtoPrint === 2 ? 'active' : ''}
+                    onClick={() => setBloqueMixtoPrint(2)}
+                  >
+                    Bloque 2
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
